@@ -9,7 +9,7 @@ import { makeGrassField } from './grass-field.js';
 import { groveShade, makeShoreGrove } from './shore-grove.js';
 import { groundPaint } from './surface-art.js';
 
-import { discoveries, ground, measureHouse, plumbStone, reedStairDistance, shorePath, spurDistance, trailDistance, waterline } from './geography.js';
+import { discoveries, ground, measureHouse, plumbStone, reedStairDistance, shorePath, spurDistance, trailDistance, waterline, westBankWaymark } from './geography.js';
 import { makePlumbStone } from './plumb-stone.js';
 
 function generator(seed) {
@@ -310,6 +310,7 @@ function makePlants(scene, time, weather) {
     const { x, z, sx } = rock;
     if (houseAisle(x, z, 1.8 + sx) || cottageCovers(x, z, sx + 0.25) ||
       plumbDistance(x, z) <= plumbStone.footprint + sx ||
+      Math.hypot(x - westBankWaymark.x, z - westBankWaymark.z) <= 0.9 + sx ||
       Math.min(spurDistance(x, z), reedStairDistance(x, z)) <= Math.max(2.1, 1.15 + sx * 0.9)) continue;
     const key = `${Math.floor(x / 46)},${Math.floor(z / 46)}`;
     if (!rockTiles.has(key)) rockTiles.set(key, []);

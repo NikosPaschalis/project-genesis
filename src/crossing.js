@@ -1,9 +1,18 @@
 import * as THREE from 'three';
-import { crossing, deckHeight } from './geography.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import waymarkUrl from './assets/west-bank-waymark.glb?url&no-inline';
+import { crossing, deckHeight, ground, westBankWaymark } from './geography.js';
 import { workshopSurface } from './workshop-art.js';
 
 export function makeCrossing(scene) {
   const { west, east, z, halfWidth } = crossing;
+  new GLTFLoader().loadAsync(waymarkUrl).then(({ scene: waymark }) => {
+    const { x, z, yaw } = westBankWaymark;
+    waymark.position.set(x, ground(x, z), z);
+    waymark.rotation.y = yaw;
+    scene.add(waymark);
+  }).catch(error => console.warn('Could not load the west-bank waymark', error));
+
   const grain = workshopSurface('raw_wooden_floor_01');
   const timber = new THREE.MeshStandardMaterial({ ...grain, roughness: 0.91, normalScale: new THREE.Vector2(0.39, 0.39) });
   timber.onBeforeCompile = shader => {

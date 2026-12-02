@@ -9,6 +9,7 @@ The current playable line is v0.10.0. Begin with the [constitution](../CONSTITUT
 | [West-bank visual pass](shore-atmosphere.md) | Art references, grove and settlement, procedural textures, sun and mist, and review frames |
 | [The Plumb Stone](plumb-stone.md) | Procedural west-bank landmark, visual evidence, field observation, and route verification |
 | [Multi-agent experiment](multi-agent-experiment-2026-12-01.md) | v0.6.0 verification, role contributions, disagreement, rejected visual candidate, evidence, and coordination findings |
+| [West-bank waymark](west-bank-waymark.md) | Editable Blender asset and evidence from the crossing approach |
 | [Extended evolution session](evolution-2026-11-26.md) | Cycle decisions, evidence, tools, and release findings for v0.5.0 |
 | [Exploratory playtest method](playtest-method.md) | How to experience a build through ordinary input and replay decisive moments |
 | [26 November 2026 self-playtest](playtest-2026-11-26.md) | Baseline observations and the v0.2.0 revision |
