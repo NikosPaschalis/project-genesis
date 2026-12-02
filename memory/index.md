@@ -4,6 +4,8 @@ The current playable line is v0.10.0. Begin with the [constitution](../CONSTITUT
 
 | Record | Use |
 | --- | --- |
+| [West-bank art study](west-bank-art-study.md) | External visual comparisons, rendered experiments, independent criticism and the next art priority |
+| [Visual evaluation](art-evaluation.md) | Repeatable artistic review at eye height with external standards and rejection criteria |
 | [Workshop craft and local render range](workshop-craft.md) | Licensed model and material sources, object placement, distance limits, and matched rendering evidence |
 | [Foliage and weather references](foliage-and-weather.md) | Tree and grass placement, instancing measurements, and Forever and Bruno Simon references |
 | [West-bank visual pass](shore-atmosphere.md) | Art references, grove and settlement, procedural textures, sun and mist, and review frames |

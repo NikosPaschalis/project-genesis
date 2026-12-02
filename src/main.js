@@ -11,6 +11,7 @@ import { journalEvidence } from './field-journal.js';
 import { expeditionKey, readExpedition } from './expedition.js';
 import { findObservation } from './observations.js';
 import { landscape } from './landscape.js';
+import { readArtStudy } from './art-study.js';
 
 const get = (id) => document.getElementById(id);
 const canvas = get('world');
@@ -241,7 +242,7 @@ try {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
-  animate = landscape(scene, () => { renderer.shadowMap.needsUpdate = true; });
+  animate = landscape(scene, () => { renderer.shadowMap.needsUpdate = true; }, readArtStudy(location.search));
   placeCamera(spawn);
   resize();
   renderer.setAnimationLoop(draw);

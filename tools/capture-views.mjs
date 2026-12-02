@@ -1,10 +1,11 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { launchBrowser } from './browser.mjs';
 
-const [source, output, routeName, mode] = process.argv.slice(2);
-if (!source || !output) throw new Error('Usage: node tools/capture-views.mjs <checkout> <output directory> [east|sight|grove|workshop|crossing] [stats]');
+const [source, output, routeName, mode, study] = process.argv.slice(2);
+if (!source || !output) throw new Error('Usage: node tools/capture-views.mjs <checkout> <output directory> [east|sight|grove|workshop|crossing|art] [stats|frames] [light|landform|combined|composed|balanced]');
 const eastViews = [
   { name: 'crown-descent', x: 35.5, z: -42, yaw: 2.86, pitch: -0.14 },
   { name: 'reed-bend', x: 25, z: -24, yaw: 2.86, pitch: -0.12 },
@@ -37,7 +38,14 @@ const crossingViews = [
   { name: 'return-from-deck', x: -8, z: 12, yaw: 1.7, pitch: -0.13 },
   { name: 'waymark-detail', x: -16.75, z: 12.5, yaw: -0.58, pitch: -0.1 },
 ];
-const viewGroups = { east: eastViews, sight: sightViews, grove: groveViews, workshop: workshopViews, crossing: crossingViews };
+const artViews = [
+  { ...groveViews[0], time: 45 },
+  { ...crossingViews[0], time: 45 },
+  { ...crossingViews[1], time: 45 },
+  { ...crossingViews[1], name: 'overcast-crossing', time: 15 },
+  { ...crossingViews[2], time: 45 },
+];
+const viewGroups = { east: eastViews, sight: sightViews, grove: groveViews, workshop: workshopViews, crossing: crossingViews, art: artViews };
 const views = viewGroups[routeName] ?? [
   { name: 'fork', x: -21.2, z: -27.8, yaw: 0.37, pitch: -0.12 },
   { name: 'approach', x: -25.7, z: -39.0, yaw: 0.12, pitch: -0.11 },
@@ -45,9 +53,13 @@ const views = viewGroups[routeName] ?? [
 ];
 
 await mkdir(output, { recursive: true });
+const root = resolve(source);
 const server = await createServer({
-  root: resolve(source),
-  server: { host: '127.0.0.1', port: 0 },
+  root,
+  server: {
+    host: '127.0.0.1', port: 0,
+    fs: { allow: [root, fileURLToPath(new URL('../node_modules', import.meta.url))] },
+  },
   logLevel: 'error',
 });
 let browser;
@@ -76,7 +88,9 @@ try {
     await route.fulfill({ response, body: (await response.text()) + '\n' + capture });
   });
   const { port } = server.httpServer.address();
-  await page.goto(`http://127.0.0.1:${port}`, { waitUntil: 'networkidle' });
+  const url = new URL(`http://127.0.0.1:${port}`);
+  if (study) url.searchParams.set('art', study);
+  await page.goto(url.href, { waitUntil: 'networkidle' });
   const enter = page.getByRole('button', { name: 'Enter the Reach' });
   if (!(await enter.isVisible()) && errors.length) throw new Error(errors.join('\n'));
   await enter.click();

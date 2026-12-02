@@ -11,6 +11,7 @@ import { groundPaint } from './surface-art.js';
 
 import { discoveries, ground, measureHouse, plumbStone, reedStairDistance, shorePath, spurDistance, trailDistance, waterline, westBankWaymark } from './geography.js';
 import { makePlumbStone } from './plumb-stone.js';
+import { makeStudyRidges, makeStudyShore, shoreStudyWeight } from './art-study.js';
 
 function generator(seed) {
   return () => {
@@ -59,9 +60,9 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-function makeSky(scene, time, weather) {
+function makeSky(scene, time, weather, key) {
   const material = new THREE.ShaderMaterial({
-    uniforms: { sun: { value: sun }, time, weather },
+    uniforms: { sun: { value: key }, time, weather },
     vertexShader: `varying vec3 direction;
       void main() { direction = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: skyFragment,
@@ -74,7 +75,7 @@ function makeSky(scene, time, weather) {
   return dome;
 }
 
-function makeTerrain(scene) {
+function makeTerrain(scene, study) {
   const random = generator(39);
   const geometry = new THREE.PlaneGeometry(214, 232, 110, 116);
   geometry.rotateX(-Math.PI / 2);
@@ -98,6 +99,9 @@ function makeTerrain(scene) {
   const shale = new THREE.Color('#a68a76');
   const forestSoil = new THREE.Color('#53614b');
   const lane = new THREE.Color('#b6a281');
+  const damp = new THREE.Color('#546150');
+  const exposed = new THREE.Color('#977a50');
+  const tread = new THREE.Color('#b9a883');
   for (let i = 0; i < points.count; i += 3) {
     const x = (points.getX(i) + points.getX(i + 1) + points.getX(i + 2)) / 3;
     const z = (points.getZ(i) + points.getZ(i + 1) + points.getZ(i + 2)) / 3;
@@ -109,13 +113,33 @@ function makeTerrain(scene) {
     color.lerp(gravel, (1 - smooth(spurDistance(x, z), 0.65, 2.6)) * 0.77);
     color.lerp(shale, (1 - smooth(reedStairDistance(x, z), 0.85, 2.9)) * 0.86);
     color.lerp(lane, (1 - smooth(hamletLaneDistance(x, z), 0.5, 1.85)) * 0.92);
-    color.multiplyScalar(0.91 + random() * 0.18);
+    const perFace = random();
+    color.multiplyScalar(study.composed ? 0.982 + perFace * 0.036 : 0.91 + perFace * 0.18);
+    if (study.landform) {
+      const weight = shoreStudyWeight(x, z);
+      const edge = 1 - smooth(y - waterline, 0.25, 1.15);
+      const broadPatch = smooth(Math.sin(x * 0.37 + z * 0.16) + Math.cos(z * 0.35), -0.75, 0.9);
+      color.lerp(damp, weight * (0.25 + 0.37 * edge));
+      color.lerp(exposed, weight * edge * broadPatch * 0.58);
+      color.lerp(tread, weight * (1 - smooth(trailDistance(x, z), 0.3, 1.8)) * 0.66);
+    }
     for (let j = 0; j < 3; j++) colors.push(color.r, color.g, color.b);
   }
   geometry.dispose();
   faces.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   faces.computeVertexNormals();
-  const terrain = new THREE.Mesh(faces, new THREE.MeshStandardMaterial({ map: groundPaint(), vertexColors: true, roughness: 0.97 }));
+  const material = new THREE.MeshStandardMaterial({
+    map: !study.landform || study.composed ? groundPaint() : null, vertexColors: true, roughness: 0.97,
+  });
+  if (study.composed) {
+    material.onBeforeCompile = shader => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+        vec4 surface = texture2D(map, vMapUv);
+        diffuseColor.rgb *= mix(vec3(0.88), surface.rgb, ${study.balanced ? '0.61' : '0.28'});
+      `);
+    };
+  }
+  const terrain = new THREE.Mesh(faces, material);
   terrain.receiveShadow = true;
   scene.add(terrain);
 }
@@ -185,9 +209,12 @@ function makeMountains(scene) {
   }
 }
 
-function makeWater(scene, time, weather) {
+function makeWater(scene, time, weather, study, key) {
   const material = new THREE.ShaderMaterial({
-    uniforms: { time, weather, water: { value: water }, sky: { value: sky }, sun: { value: sun } },
+    uniforms: {
+      time, weather, water: { value: water }, sky: { value: sky }, sun: { value: key },
+      studyWeight: { value: study.balanced ? 0.51 : Number(study.light) },
+    },
     vertexShader: /* glsl */`
       varying vec3 world;
       void main() {
@@ -195,7 +222,7 @@ function makeWater(scene, time, weather) {
         gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
       }`,
     fragmentShader: /* glsl */`
-      uniform float time, weather;
+      uniform float time, weather, studyWeight;
       uniform vec3 water, sky, sun;
       varying vec3 world;
       void main() {
@@ -203,14 +230,17 @@ function makeWater(scene, time, weather) {
         float a = sin(world.x * 1.22 + world.z * 1.76 + time * 0.82);
         float b = sin(world.x * 0.48 - world.z * 3.02 - time * 1.11);
         float c = sin(world.x * 2.15 + world.z * 3.83 + time * 0.45);
-        vec3 refl = reflect(-eye, normalize(vec3(a * 0.034 + c * 0.019, 1.0, a * 0.044 + b * 0.034)));
+        float chop = mix(1.0, 0.54, studyWeight);
+        vec3 refl = reflect(-eye, normalize(vec3((a * 0.034 + c * 0.019) * chop, 1.0, (a * 0.044 + b * 0.034) * chop)));
         float fresnel = pow(1.0 - max(eye.y, 0.0), 3.0);
         float glow = pow(max(dot(refl, sun), 0.0), 100.0);
         float distanceFade = 1.0 - smoothstep(22.0, 135.0, length(cameraPosition - world));
         float ripple = smoothstep(0.71, 0.98, a * 0.58 + b * 0.29 + c * 0.13);
-        vec3 color = mix(water * (0.58 + 0.055 * a + 0.032 * b), sky * 0.56, fresnel);
+        vec3 color = mix(water * (0.58 + (0.055 * a + 0.032 * b) * chop), sky * 0.56, fresnel);
+        vec3 reflectedSky = mix(vec3(0.125, 0.25, 0.27), vec3(0.46, 0.39, 0.28), pow(max(dot(refl, sun), 0.0), 8.0));
+        color = mix(color, mix(water * 0.37, reflectedSky, fresnel), studyWeight * 0.83);
         color += vec3(0.85, 0.57, 0.27) * glow * (0.41 + 0.58 * ripple) * (1.0 - weather * 0.60);
-        color += vec3(0.15, 0.25, 0.22) * ripple * distanceFade * 0.30;
+        color += vec3(0.15, 0.25, 0.22) * ripple * distanceFade * mix(0.30, 0.06, studyWeight);
         gl_FragColor = vec4(color, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -236,7 +266,7 @@ function instancer(scene, geometry, material, items) {
   return mesh;
 }
 
-function makePlants(scene, time, weather) {
+function makePlants(scene, time, weather, study) {
   const houseAisle = (x, z, width) => x > 24 && x < 45.5 && Math.abs(z - measureHouse.z) < width;
   const plumbDistance = (x, z) => Math.hypot(x - plumbStone.x, z - plumbStone.z);
   const random = generator(42);
@@ -293,7 +323,14 @@ function makePlants(scene, time, weather) {
       });
     }
   }
-  const updateGrass = makeGrassField(scene, meadow, time, weather);
+  const studyMeadow = study.landform ? meadow.filter(({ x, z, y, sy }) => {
+    const weight = shoreStudyWeight(x, z);
+    const nearWater = y < waterline + 0.72;
+    const drift = Math.sin(z * 0.53 + x * 0.19) + Math.cos(x * 0.47 - z * 0.08);
+    const cutoff = study.balanced ? (nearWater ? -1.15 : -0.16) : (nearWater ? -0.3 : 0.72);
+    return weight < 0.27 || drift > cutoff || sy < 0.16;
+  }) : meadow;
+  const updateGrass = makeGrassField(scene, studyMeadow, time, weather);
 
   const rocks = [];
   const rockColors = ['#66716c', '#555f62', '#aba18b', '#7e8776', '#3e5355'].map((color) => new THREE.Color(color));
@@ -361,7 +398,7 @@ function makePlants(scene, time, weather) {
   };
 }
 
-function makeRuins(scene) {
+function makeRuins(scene, study) {
   const random = generator(900);
   const stone = ['#696d65', '#818073', '#928978', '#555e59', '#abb09b'].map((color) => (
     new THREE.MeshStandardMaterial({ color, roughness: 0.92, flatShading: true })
@@ -512,6 +549,7 @@ function makeRuins(scene) {
     [51, -57, 5.0, -0.12], [13, -49, 4.2, 0.12], [9, -59, 6.7, 0.08],
     [-32, 25, 5.4, -0.21], [-29, 23, 2.7, 0.12], [-11, 26, 1.8, 0.20],
   ]) {
+    if (study.composed && x === -11 && z === 26) continue;
     const y = ground(x, z);
     panel(x, y - 0.35, z, 1.88, 0.68, 1.48, tilt * 2, 1);
     object(pillar, stone[0], x, y + height / 2, z, 0.69, height, 0.61, tilt * 3, tilt);
@@ -537,15 +575,21 @@ function makeDrift(scene) {
   return points;
 }
 
-export function landscape(scene, onAssetsReady) {
-  scene.fog = new THREE.FogExp2('#9eaeb0', 0.0058);
+export function landscape(scene, onAssetsReady, study) {
+  scene.fog = new THREE.FogExp2(study.light ? '#8caab1' : '#9eaeb0', 0.0058);
   const time = { value: 0 };
   const weather = { value: 0.35 };
-  const dome = makeSky(scene, time, weather);
-  scene.add(new THREE.HemisphereLight('#d5e7ee', '#777765', 1.24));
-  const sunlight = new THREE.DirectionalLight('#ffd4a1', 2.2);
+  const key = study.composed
+    ? new THREE.Vector3(study.balanced ? 0.20 : -0.42, 0.33, -0.94).normalize()
+    : sun;
+  const dome = makeSky(scene, time, weather, key);
+  const fill = new THREE.HemisphereLight(
+    study.light ? '#aed7ed' : '#d5e7ee', study.light ? '#756049' : '#777765', 1.24,
+  );
+  scene.add(fill);
+  const sunlight = new THREE.DirectionalLight(study.light ? '#ffcd91' : '#ffd4a1', 2.2);
   sunlight.target.position.set(-21, 2, 21);
-  sunlight.position.copy(sunlight.target.position).addScaledVector(sun, 75);
+  sunlight.position.copy(sunlight.target.position).addScaledVector(key, 75);
   sunlight.castShadow = true;
   sunlight.shadow.mapSize.set(2048, 2048);
   Object.assign(sunlight.shadow.camera, { left: -40, right: 40, top: 39, bottom: -39, near: 0.5, far: 145 });
@@ -553,21 +597,23 @@ export function landscape(scene, onAssetsReady) {
   sunlight.shadow.normalBias = 0.07;
   sunlight.shadow.bias = -0.00015;
   scene.add(sunlight, sunlight.target);
-  const skylight = new THREE.DirectionalLight('#afc8eb', 0.36);
+  const skylight = new THREE.DirectionalLight('#afc8eb', study.light ? 0.56 : 0.36);
   skylight.position.set(-40, 22, 60);
   scene.add(skylight);
 
-  makeMountains(scene);
-  makeTerrain(scene);
-  makeWater(scene, time, weather);
+  if (study.landform) makeStudyRidges(scene, study.composed);
+  else makeMountains(scene);
+  makeTerrain(scene, study);
+  makeWater(scene, time, weather, study, key);
   makeLakeMist(scene, time, weather);
-  const updatePlants = makePlants(scene, time, weather);
+  const updatePlants = makePlants(scene, time, weather, study);
   const updateFirs = makeShoreGrove(scene);
   const updateWorkshop = makeBridgekeepers(scene, onAssetsReady);
   makeCrossing(scene);
-  makeMeasureHouse(scene);
+  makeMeasureHouse(scene, study.composed);
+  if (study.composed) makeStudyShore(scene, study.balanced);
   const reedTime = makeReeds(scene);
-  const pendant = makeRuins(scene);
+  const pendant = makeRuins(scene, study);
   const movePlumb = makePlumbStone(scene);
   const drift = makeDrift(scene);
 
@@ -580,6 +626,16 @@ export function landscape(scene, onAssetsReady) {
     weather.value = 0.39 + Math.sin(elapsed * 0.105) * 0.33;
     sunlight.intensity = 2.55 - weather.value * 1.18;
     scene.fog.density = 0.00465 + weather.value * 0.0042;
+    if (study.light) {
+      sunlight.intensity = 3.25 - weather.value * 2.12;
+      fill.intensity = 1.34 + weather.value * 0.52;
+      scene.fog.density = 0.0039 + weather.value * 0.0045;
+      if (study.balanced) {
+        sunlight.intensity -= 0.29;
+        fill.intensity += 0.18;
+        scene.fog.density += 0.00032;
+      }
+    }
     reedTime.value = elapsed;
     drift.position.set(Math.sin(elapsed * 0.17) * 1.5, Math.sin(elapsed * 0.4) * 0.5, 0);
     pendant.rotation.y = elapsed * 0.16;

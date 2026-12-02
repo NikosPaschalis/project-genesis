@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { discoveries, ground, measureHouse, sightline } from './geography.js';
 
-export function makeMeasureHouse(scene) {
-  const masonry = ['#424b4a', '#596362', '#6c6b60', '#777366'].map(color =>
+export function makeMeasureHouse(scene, composed = false) {
+  const tones = composed ? ['#6c7776', '#737e7b', '#78817c', '#858982'] : ['#424b4a', '#596362', '#6c6b60', '#777366'];
+  const masonry = tones.map(color =>
     new THREE.MeshStandardMaterial({ color, roughness: 0.95, flatShading: true }));
   const brass = new THREE.MeshStandardMaterial({ color: '#a68152', roughness: 0.66 });
   const mineral = new THREE.MeshStandardMaterial({ color: '#c3ada0', roughness: 0.88 });

@@ -27,9 +27,10 @@ try {
     await route.fulfill({ response, body: (await response.text()) + '\n' + probe });
   });
 
-  const url = `http://127.0.0.1:${server.httpServer.address().port}`;
+  const url = new URL(`http://127.0.0.1:${server.httpServer.address().port}`);
+  if (process.env.GENESIS_ART_STUDY) url.searchParams.set('art', process.env.GENESIS_ART_STUDY);
   const enter = () => page.locator('#enter').click();
-  await page.goto(url);
+  await page.goto(url.href);
   await enter();
   const pose = () => page.evaluate(() => window.replayPose());
 
@@ -109,6 +110,7 @@ try {
   assert.ok(cottageSpace((await pose()).x, (await pose()).z, workshop).z < 1.1);
   await travel(porch.x, porch.z, { close: 0.24, fast: false });
   await travel(-18, 17);
+  await capture('return-to-crossing');
   await travel(-13.2, 12.1, { close: 0.3, fast: false });
   await travel(7, 12, { close: 0.3 });
   const bridge = await pose();
