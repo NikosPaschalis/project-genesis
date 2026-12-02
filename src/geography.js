@@ -1,7 +1,9 @@
 import { MathUtils } from 'three';
+import { cottageSpace, cottageWorld, inCottageWall, porchLength, workshop, workshopRise } from './bridgekeepers-layout.js';
 
 export const spawn = { x: -18, z: 34, yaw: -0.17, pitch: -0.07 };
 export const waterline = -0.55;
+export const plumbStone = { x: -13.1, z: 21.3, rotation: -0.64, footprint: 1.22 };
 export const sightline = {
   x: 44.7, z: -10.2, rise: 0.037, radius: 0.076,
   layers: [38.2, 34, 27.5],
@@ -31,6 +33,10 @@ export const discoveries = [
   {
     id: 'seam', name: 'The Joined Mark', x: sightline.x, z: sightline.z, footprint: 0,
     note: 'Seen from the worn footing, three slivers make one ring. The break in the ring faces open water. The old scale measures something lower than its missing piece.',
+  },
+  {
+    ...plumbStone, id: 'plumb-stone', name: 'The Plumb Stone', targetHeight: 1.34,
+    note: 'The brass point hangs a handspan from the socket. The socket is worn smooth, as though the weight once fell into it every day.',
   },
 ];
 
@@ -119,6 +125,17 @@ export function onDeck(x, z) {
 
 export function walkingHeight(x, z) {
   const terrain = ground(x, z);
+  if (Math.abs(x - workshop.x) < 4 && Math.abs(z - workshop.z) < 4) {
+    const local = cottageSpace(x, z, workshop);
+    const front = workshop.depth / 2;
+    const floor = ground(workshop.x, workshop.z) + workshopRise;
+    if (Math.abs(local.x) < workshop.width / 2 && local.z > -front && local.z <= front) return Math.max(terrain, floor);
+    if (Math.abs(local.x) <= workshop.door / 2 + 0.09 && local.z > front && local.z < front + porchLength) {
+      const end = cottageWorld(0, front + porchLength, workshop);
+      const t = (local.z - front) / porchLength;
+      return Math.max(terrain, MathUtils.lerp(floor, ground(end.x, end.z) + 0.035, t));
+    }
+  }
   return onDeck(x, z) ? Math.max(terrain, deckHeight(x)) : Math.max(terrain, waterline);
 }
 
@@ -130,6 +147,6 @@ export function waterTooDeep(x, z) {
 
 export function canWalk(x, z) {
   return x >= bounds.minX && x <= bounds.maxX && z >= bounds.minZ && z <= bounds.maxZ &&
-    !waterTooDeep(x, z) && !inMeasureWall(x, z) &&
+    !waterTooDeep(x, z) && !inMeasureWall(x, z) && !inCottageWall(x, z) &&
     !discoveries.some((site) => Math.hypot(site.x - x, site.z - z) < site.footprint);
 }

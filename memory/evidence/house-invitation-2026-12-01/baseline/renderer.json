@@ -1,0 +1,26 @@
+{
+  "crown-descent": {
+    "calls": 74,
+    "triangles": 80284
+  },
+  "reed-bend": {
+    "calls": 55,
+    "triangles": 70065
+  },
+  "measure-approach": {
+    "calls": 38,
+    "triangles": 64683
+  },
+  "measure-aisle": {
+    "calls": 33,
+    "triangles": 60836
+  },
+  "crossing-west": {
+    "calls": 54,
+    "triangles": 74150
+  },
+  "southern-lookback": {
+    "calls": 187,
+    "triangles": 84470
+  }
+}

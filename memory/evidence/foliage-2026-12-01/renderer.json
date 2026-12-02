@@ -1,0 +1,34 @@
+{
+  "overlook": {
+    "calls": 245,
+    "triangles": 117038
+  },
+  "woodland": {
+    "calls": 62,
+    "triangles": 100454
+  },
+  "canopy": {
+    "calls": 228,
+    "triangles": 119530
+  },
+  "hamlet": {
+    "calls": 69,
+    "triangles": 90345
+  },
+  "lane": {
+    "calls": 85,
+    "triangles": 78470
+  },
+  "workshop": {
+    "calls": 62,
+    "triangles": 85589
+  },
+  "crossing": {
+    "calls": 54,
+    "triangles": 81126
+  },
+  "crossing-mist": {
+    "calls": 54,
+    "triangles": 81126
+  }
+}

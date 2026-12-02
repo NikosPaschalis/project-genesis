@@ -8,6 +8,7 @@ import './style.css';
 import { ambience } from './ambience.js';
 import { bounds, canWalk, discoveries, ground, spawn, walkingHeight, waterTooDeep } from './geography.js';
 import { journalEvidence } from './field-journal.js';
+import { expeditionKey, readExpedition } from './expedition.js';
 import { findObservation } from './observations.js';
 import { landscape } from './landscape.js';
 
@@ -34,6 +35,16 @@ let lastFrame = 0;
 let elapsed = 0;
 let footsteps = 0;
 let tideWarningShown = false;
+let savedExpedition;
+let lastSavedExpedition;
+let lastSaveTime = 0;
+
+try {
+  savedExpedition = readExpedition(localStorage.getItem(expeditionKey));
+} catch {
+  // Exploring remains available when browser storage is disabled.
+}
+if (savedExpedition) get('enter').querySelector('span').textContent = 'Continue the expedition';
 
 const found = new Set();
 try {
@@ -45,11 +56,23 @@ try {
   // The current expedition still works when browser storage is unavailable.
 }
 
-function revertCamera() {
-  yaw = spawn.yaw;
-  pitch = spawn.pitch;
-  camera.position.set(spawn.x, walkingHeight(spawn.x, spawn.z) + 1.67, spawn.z);
+function placeCamera(pose) {
+  yaw = pose.yaw;
+  pitch = pose.pitch;
+  camera.position.set(pose.x, walkingHeight(pose.x, pose.z) + 1.67, pose.z);
   camera.rotation.set(pitch, yaw, 0, 'YXZ');
+}
+
+function saveExpedition() {
+  if (!exploring) return;
+  const serialized = JSON.stringify({ x: camera.position.x, z: camera.position.z, yaw, pitch });
+  if (serialized === lastSavedExpedition) return;
+  try {
+    localStorage.setItem(expeditionKey, serialized);
+    lastSavedExpedition = serialized;
+  } catch {
+    // Movement and field observations remain available for this visit.
+  }
 }
 
 function resize() {
@@ -104,6 +127,7 @@ function dismissNote() {
 }
 
 function openJournal() {
+  saveExpedition();
   dismissNote();
   keys.clear();
   drag = undefined;
@@ -113,6 +137,7 @@ function openJournal() {
 
 function examine() {
   if (!exploring || journal.open || !near || near === noteSite) return;
+  saveExpedition();
   found.add(near.id);
   try {
     localStorage.setItem(storageKey, JSON.stringify([...found]));
@@ -183,6 +208,7 @@ function move(dt) {
   get('heading-right').textContent = compass[(index + 1) % compass.length];
   let region = 'The Quiet Reach';
   if (position.z < 2) region = 'Stillwater Basin';
+  if (position.x < -21 && position.x > -34 && position.z > 2 && position.z < 19) region = 'Bridgekeepers’ Row';
   if (position.x > 18 && position.z < -39) region = 'The Crown Bank';
   if (position.x > 18 && position.z >= -39 && position.z < 15) region = 'The Reed Stair';
   get('region').textContent = region;
@@ -192,6 +218,10 @@ function draw(now) {
   const dt = lastFrame ? Math.min((now - lastFrame) / 1000, 0.16) : 0;
   lastFrame = now;
   if (exploring && !journal.open) move(dt);
+  if (exploring && now - lastSaveTime >= 2000) {
+    saveExpedition();
+    lastSaveTime = now;
+  }
   if (!reduceMotion && !journal.open) elapsed += dt;
   if (!exploring) {
     const openingYaw = camera.aspect < 0.8 ? -0.39 : spawn.yaw;
@@ -207,8 +237,12 @@ try {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
-  animate = landscape(scene);
-  revertCamera();
+  // The grove and cottages are static, so their sun shadow map can be reused.
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
+  animate = landscape(scene, () => { renderer.shadowMap.needsUpdate = true; });
+  placeCamera(spawn);
   resize();
   renderer.setAnimationLoop(draw);
   window.addEventListener('resize', resize);
@@ -220,7 +254,8 @@ try {
 
 get('enter').addEventListener('click', () => {
   exploring = true;
-  yaw = spawn.yaw;
+  placeCamera(savedExpedition || spawn);
+  saveExpedition();
   get('experience').classList.add('exploring');
   get('arrival').hidden = true;
   get('field-hud').hidden = false;
@@ -234,7 +269,8 @@ get('enter').addEventListener('click', () => {
 get('journal-button').addEventListener('click', openJournal);
 get('close-journal').addEventListener('click', () => journal.close());
 get('return').addEventListener('click', () => {
-  revertCamera();
+  placeCamera(spawn);
+  saveExpedition();
   near = undefined;
   tideWarningShown = false;
   journal.close();
@@ -275,9 +311,19 @@ window.addEventListener('keydown', (event) => {
 });
 window.addEventListener('keyup', (event) => keys.delete(event.code));
 window.addEventListener('blur', () => {
+  saveExpedition();
   keys.clear();
   drag = undefined;
 });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    saveExpedition();
+    keys.clear();
+    drag = undefined;
+  }
+  lastFrame = 0;
+});
+window.addEventListener('pagehide', saveExpedition);
 canvas.addEventListener('pointerdown', (event) => {
   if (!exploring || event.button !== 0 || drag) return;
   drag = { id: event.pointerId, x: event.clientX, y: event.clientY };

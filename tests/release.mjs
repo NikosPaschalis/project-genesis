@@ -2,18 +2,18 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { chromium } from 'playwright-core';
+import { launchBrowser } from '../tools/browser.mjs';
 
 const directory = process.argv[2];
 if (!directory) throw new Error('Usage: npm run test:release -- <extracted archive directory>');
 const path = resolve(directory);
 const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
-const server = spawn('python3', ['-u', '-m', 'http.server', '--bind', '127.0.0.1', '--directory', 'dist', '0'], { cwd: path });
+const server = spawn(process.execPath, ['serve.mjs', '0'], { cwd: path });
 let browser;
 try {
   const port = await new Promise((resolve, reject) => {
     server.stdout.on('data', chunk => {
-      const address = /port (\d+)/.exec(chunk.toString());
+      const address = /127\.0\.0\.1:(\d+)/.exec(chunk.toString());
       if (address) resolve(address[1]);
     });
     server.stderr.on('data', chunk => reject(new Error(chunk)));
@@ -21,7 +21,12 @@ try {
     server.on('exit', code => reject(new Error(`Server exited ${code}`)));
   });
   const url = `http://127.0.0.1:${port}`;
-  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  assert.equal((await fetch(`${url}/`, { method: 'HEAD' })).status, 200);
+  assert.equal((await fetch(`${url}/`, { method: 'POST' })).status, 405);
+  assert.equal((await fetch(`${url}/%ZZ`)).status, 400);
+  assert.equal((await fetch(`${url}/..%5CPLAY.txt`)).status, 404);
+  assert.equal((await fetch(`${url}/PLAY.txt`)).status, 404);
+  browser = await launchBrowser();
   const page = await browser.newPage({ viewport: { width: 640, height: 430 }, reducedMotion: 'reduce' });
   const failures = [];
   page.on('pageerror', error => failures.push(error.message));
@@ -41,11 +46,11 @@ try {
   await page.keyboard.press('KeyE');
   await page.locator('#field-note').waitFor();
   await page.reload();
-  await page.getByRole('button', { name: 'Enter the Reach' }).click();
+  await page.getByRole('button', { name: 'Continue the expedition' }).click();
   await page.getByRole('button', { name: 'Journal', exact: true }).click();
   assert.deepEqual(await page.locator('#entries h3').allTextContents(), ['The Leaning Stone']);
   assert.deepEqual(failures, []);
-  console.log('Extracted ZIP served with the packaged Python launch command. Production WebGL, version, first observation, and persisted journal passed, with no external requests.');
+  console.log('Extracted ZIP served with its packaged Node launcher. HTTP boundaries, production WebGL, version, first observation, resume, and journal passed, with no external requests.');
 } finally {
   await browser?.close();
   server.kill();

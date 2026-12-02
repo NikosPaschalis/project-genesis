@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
+import { launchBrowser } from '../tools/browser.mjs';
 
 const server = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'error' });
 let browser;
@@ -11,10 +11,7 @@ try {
   await server.listen();
   const { port } = server.httpServer.address();
   const url = `http://127.0.0.1:${port}`;
-  browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_PATH || 'chromium',
-    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
-  });
+  browser = await launchBrowser();
 
   const desktop = await browser.newPage({ viewport: { width: 560, height: 430 }, reducedMotion: 'reduce' });
   const errors = [];
@@ -124,7 +121,7 @@ try {
   await desktop.getByRole('button', { name: 'Return to overlook' }).click();
   await desktop.waitForFunction(() => Math.abs(window.positionForSmokeTest.z - 34) < 0.01);
   await desktop.reload();
-  await desktop.getByRole('button', { name: 'Enter the Reach' }).click();
+  await desktop.getByRole('button', { name: 'Continue the expedition' }).click();
   await desktop.getByRole('button', { name: 'Journal', exact: true }).click();
   assert.equal(await desktop.locator('#entries li').count(), 4);
   assert.deepEqual(errors, []);

@@ -17,6 +17,7 @@ try {
   const notices = join(stage, 'third-party');
   await mkdir(notices);
   await cp(join(root, 'dist'), join(stage, 'dist'), { recursive: true });
+  await copyFile(join(root, 'tools', 'serve-release.mjs'), join(stage, 'serve.mjs'));
   for (const [dependency, notice] of [
     ['three', 'three.txt'],
     ['@fontsource/dm-sans', 'dm-sans.txt'],
@@ -27,23 +28,32 @@ try {
   await writeFile(join(stage, 'PLAY.txt'), `THE QUIET REACH
 Project Genesis · Expedition ${version}
 
-Extract the archive and open a terminal in the extracted directory.
+Extract the archive and open a terminal in the extracted directory. With Node.js 22.12+ installed, run:
 
-  python3 -m http.server --bind 127.0.0.1 --directory dist 4173
+  node serve.mjs
 
-On Windows with the Python launcher, use "py -3" in place of "python3".
 Open http://127.0.0.1:4173/ in a browser with WebGL 2.
+Press Ctrl+C in the terminal to stop the server. No dependency installation is needed.
+To choose another port, run "node serve.mjs 4174".
 
 WASD to walk. Drag to look, or use Left/Right to turn and Page Up/Down to look vertically.
 Hold Shift to run. Face a nearby trace and press E to examine it.
 Press J for the field journal and Esc to dismiss an observation or close the journal.
 On touch screens, drag to look, hold a directional button to move, and tap Examine.
 
-Sound is optional. Journal entries stay in your browser profile when storage is available.
+Sound is optional. Journal entries, position and viewing direction stay in your browser profile when storage is available.
+Choose Continue the expedition to resume. Return to overlook resets your position while keeping observations.
+Use the same browser profile, address and port to keep access to your saves.
 Some scenery can still be walked through.
 `);
-  execFileSync('zip', ['-qr', archiveName, 'PLAY.txt', 'dist', 'third-party'], { cwd: stage, stdio: 'inherit' });
-  execFileSync('unzip', ['-tq', archiveName], { cwd: stage, stdio: 'inherit' });
+  const contents = ['PLAY.txt', 'serve.mjs', 'dist', 'third-party'];
+  if (process.platform === 'win32') {
+    execFileSync('tar.exe', ['-a', '-cf', archiveName, ...contents], { cwd: stage, stdio: 'inherit' });
+    execFileSync('tar.exe', ['-tf', archiveName], { cwd: stage, stdio: 'pipe' });
+  } else {
+    execFileSync('zip', ['-qr', archiveName, ...contents], { cwd: stage, stdio: 'inherit' });
+    execFileSync('unzip', ['-tq', archiveName], { cwd: stage, stdio: 'inherit' });
+  }
   const archive = join(outputDirectory, archiveName);
   await rename(join(stage, archiveName), archive);
   console.log(archive);

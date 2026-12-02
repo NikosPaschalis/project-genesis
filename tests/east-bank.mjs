@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
+import { cottageSpace, cottageWorld, workshop } from '../src/bridgekeepers-layout.js';
+import { plumbStone } from '../src/geography.js';
+import { launchBrowser } from '../tools/browser.mjs';
 
 const server = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'error' });
 const storageKey = 'genesis:quiet-reach:journal:1';
@@ -10,10 +12,7 @@ let browser;
 
 try {
   await server.listen();
-  browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
-    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
-  });
+  browser = await launchBrowser();
   const page = await browser.newPage({ viewport: { width: 650, height: 440 }, reducedMotion: 'reduce' });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -29,7 +28,7 @@ try {
   });
 
   const url = `http://127.0.0.1:${server.httpServer.address().port}`;
-  const enter = () => page.getByRole('button', { name: 'Enter the Reach' }).click();
+  const enter = () => page.locator('#enter').click();
   await page.goto(url);
   await enter();
   const pose = () => page.evaluate(() => window.replayPose());
@@ -74,10 +73,10 @@ try {
   }
 
   async function examine(name) {
-    await page.getByRole('button', { name: new RegExp(`Examine .* ${name}$`) }).waitFor({ timeout: 7500 });
+    await page.locator('#inspect').getByText(`Examine ${name}`, { exact: true }).waitFor({ timeout: 7500 });
     await page.keyboard.press('KeyE');
     await page.locator('#field-note').waitFor();
-    assert.match(await page.locator('#note-title').textContent(), new RegExp(name));
+    assert.equal(await page.locator('#note-title').textContent(), name);
     await page.keyboard.press('Escape');
   }
 
@@ -90,8 +89,25 @@ try {
 
   await travel(-18, 24.9, { fast: false });
   await look(0);
-  await examine('Stone');
+  await examine('The Leaning Stone');
+  await look(-0.43, -0.02);
+  await capture('plumb-stone-from-trail');
+  await travel(-14.85, 23.2, { close: 0.27, fast: false });
+  const approach = await pose();
+  const plumbHeading = Math.atan2(approach.x - plumbStone.x, approach.z - plumbStone.z);
+  await look(plumbHeading, -0.18);
+  await capture('plumb-stone-close');
+  await examine('The Plumb Stone');
+  await look(plumbHeading + Math.PI, -0.18);
+  assert.equal(await page.getByRole('button', { name: /Examine The Plumb Stone/ }).isVisible(), false);
   await travel(-20.8, 23);
+  await travel(-18, 17);
+  const porch = cottageWorld(0, workshop.depth / 2 + 1.5, workshop);
+  const workroom = cottageWorld(0, 0.55, workshop);
+  await travel(porch.x, porch.z, { close: 0.24, fast: false });
+  await travel(workroom.x, workroom.z, { close: 0.28, fast: false });
+  assert.ok(cottageSpace((await pose()).x, (await pose()).z, workshop).z < 1.1);
+  await travel(porch.x, porch.z, { close: 0.24, fast: false });
   await travel(-18, 17);
   await travel(-13.2, 12.1, { close: 0.3, fast: false });
   await travel(7, 12, { close: 0.3 });
@@ -111,7 +127,7 @@ try {
   }
   assert.ok(await mark.isVisible(), `Unable to line up from ${JSON.stringify(await pose())}`);
   await capture('sighting');
-  await examine('Mark');
+  await examine('The Joined Mark');
 
   await look(Math.PI * 3 / 2);
   assert.equal(await page.getByRole('button', { name: /Joined Mark/ }).isVisible(), false);
@@ -120,7 +136,7 @@ try {
   await travel(45, -17.7);
   await travel(31.1, -17.7, { close: 0.35, fast: false });
   await look(Math.PI, -0.17);
-  await examine('Gauge');
+  await examine('The Dry Gauge');
   console.log('Reached the east bank by bridge, recorded the perspective observation and gauge, and checked sound and facing.');
 
   await travel(25, -15);
@@ -129,15 +145,16 @@ try {
   await travel(-13.1, 12, { close: 0.4 });
   assert.ok((await pose()).x < -12.4);
   await page.keyboard.press('KeyJ');
-  const titles = ['The Silt Gate', 'The Boatless Landing', 'The Leaning Stone', 'The Joined Mark', 'The Dry Gauge'];
+  const titles = ['The Silt Gate', 'The Boatless Landing', 'The Leaning Stone', 'The Plumb Stone', 'The Joined Mark', 'The Dry Gauge'];
   assert.deepEqual(await page.locator('#entries h3').allTextContents(), titles);
-  assert.equal(await page.locator('#journal-comparisons li').count(), 3);
+  assert.equal(await page.locator('#journal-comparisons li').count(), 4);
+  assert.match(await page.locator('#journal-comparisons').textContent(), /plumb weight misses its socket/);
   await capture('field-journal');
   await page.reload();
   await enter();
   await page.getByRole('button', { name: 'Journal', exact: true }).click();
   assert.deepEqual(await page.locator('#entries h3').allTextContents(), titles);
-  assert.equal(await page.locator('#journal-comparisons li').count(), 3);
+  assert.equal(await page.locator('#journal-comparisons li').count(), 4);
   assert.deepEqual(errors, []);
   console.log('Crossed west again and verified original save IDs, discovery order, comparisons, and reload.');
 } finally {

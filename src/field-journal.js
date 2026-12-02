@@ -14,6 +14,10 @@ const parallels = [
     ids: ['threshold', 'seam'],
     question: 'Three marks on the stone. Three pieces at the house. The mark that looks newest on one is absent from the other.',
   },
+  {
+    ids: ['plumb-stone', 'dry-gauge'],
+    question: 'The plumb weight misses its socket. Someone gave the gauge a new line. Were both instruments adjusted after the same change?',
+  },
 ];
 
 export function journalEvidence(recorded) {

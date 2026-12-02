@@ -1,0 +1,20 @@
+Project Genesis — Bridgekeepers' Row art
+
+The following models and textures are from Poly Haven under CC0 1.0.
+License: https://polyhaven.com/license
+CC0: https://creativecommons.org/publicdomain/zero/1.0/
+
+Models
+Wooden Lantern 01 — James Ray Cock — https://polyhaven.com/a/wooden_lantern_01
+Wooden Crate 01 — James Ray Cock — https://polyhaven.com/a/wooden_crate_01
+Wooden Stool 01 — Kuutti Siitonen — https://polyhaven.com/a/wooden_stool_01
+Painted Wooden Table — Kirill Sannikov — https://polyhaven.com/a/painted_wooden_table
+
+Surface textures
+Raw Wooden Floor 01 — Charlotte Baglioni — https://polyhaven.com/a/raw_wooden_floor_01
+Rock Wall 16 — Amal Kumar — https://polyhaven.com/a/rock_wall_16
+Mossy Cobblestone — Sơn Nguyễn — https://polyhaven.com/a/mossy_cobblestone
+Plastered Wall 04 — Rob Tuytel — https://polyhaven.com/a/plastered_wall_04
+
+Genesis resized texture maps to 512 pixels, adapted the lantern glass and
+assembled the models into the scene. The repair drawing is original to Genesis.

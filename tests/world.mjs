@@ -1,13 +1,43 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Color, Scene } from 'three';
 import { acousticField } from '../src/acoustics.js';
+import { cottageWorld, porchLength, workbench, workshop, workshopRise } from '../src/bridgekeepers-layout.js';
 import { journalEvidence } from '../src/field-journal.js';
+import { readExpedition } from '../src/expedition.js';
+import { makeGrassField, updateGrassDetail } from '../src/grass-field.js';
 import {
-  canWalk, crossing, deckHeight, discoveries, ground, measureHouse, reedStair,
+  canWalk, crossing, deckHeight, discoveries, ground, measureHouse, plumbStone, reedStair,
   sightline, walkingHeight, waterline, waterTooDeep,
 } from '../src/geography.js';
 import { findObservation } from '../src/observations.js';
 import { reedBed } from '../src/reeds.js';
+
+test('saved expeditions require a supported position and finite view', () => {
+  const valid = { x: -18, z: 34, yaw: -0.17, pitch: -0.07 };
+  const restored = readExpedition(JSON.stringify(valid));
+  assert.equal(restored.x, valid.x);
+  assert.equal(restored.z, valid.z);
+  assert.ok(Math.abs(restored.yaw - valid.yaw) < 1e-12);
+  assert.equal(restored.pitch, valid.pitch);
+  for (const raw of ['{', 'null', '[]', '42', '"text"']) assert.equal(readExpedition(raw), undefined);
+  for (const field of ['x', 'z', 'yaw', 'pitch']) {
+    for (const value of [null, '12', {}, Infinity, NaN]) {
+      assert.equal(readExpedition(JSON.stringify({ ...valid, [field]: value })), undefined);
+    }
+    const missing = { ...valid };
+    delete missing[field];
+    assert.equal(readExpedition(JSON.stringify(missing)), undefined);
+  }
+  for (const [x, z] of [[-1000, 34], [0, 0], [29, -6], [-18, 22]]) {
+    assert.equal(readExpedition(JSON.stringify({ ...valid, x, z })), undefined);
+  }
+  const bridge = readExpedition(JSON.stringify({ ...valid, x: 7, z: crossing.z, yaw: Math.PI * 10, pitch: 10 }));
+  assert.ok(bridge);
+  assert.ok(Math.abs(bridge.yaw) < 1e-12);
+  assert.equal(bridge.pitch, 1.04);
+  assert.equal(readExpedition(JSON.stringify({ ...valid, pitch: -10 })).pitch, -1.12);
+});
 
 test('the east trail is walkable and connects to both its ends', () => {
   for (let i = 1; i < reedStair.length; i++) {
@@ -85,6 +115,20 @@ test('reed anchors stay above water and leave both bridge approaches clear', () 
   assert.ok(bed.every(({ y, z }) => y >= waterline + .1 && y <= waterline + .53 && Math.abs(z - crossing.z) >= 3.2));
 });
 
+test('the plumb stone is solid and can be examined from a walkable approach off the trail', () => {
+  const { x, z } = plumbStone;
+  assert.equal(canWalk(x, z), false);
+  const approach = { x: x - 1.75, z: z + 1.9 };
+  assert.equal(canWalk(approach.x, approach.z), true);
+  const eye = { ...approach, y: walkingHeight(approach.x, approach.z) + 1.67 };
+  const yaw = Math.atan2(eye.x - x, eye.z - z);
+  assert.equal(findObservation(eye, yaw, -0.18, 54)?.id, 'plumb-stone');
+  assert.notEqual(findObservation(eye, yaw + Math.PI, -0.18, 54)?.id, 'plumb-stone');
+  for (let step = 0; step <= 20; step++) {
+    assert.equal(canWalk(-18 + 5 * step / 20, 17 - 5 * step / 20), true);
+  }
+});
+
 test('all discovery subsets preserve recorded order and reveal only known comparisons', () => {
   const ids = discoveries.map(site => site.id);
   for (let mask = 0; mask < 2 ** ids.length; mask++) {
@@ -93,6 +137,56 @@ test('all discovery subsets preserve recorded order and reveal only known compar
     assert.deepEqual(entries.map(site => site.id), known);
     for (const pair of comparisons) assert.ok(pair.sites.every(({ id }) => known.includes(id)));
   }
-  assert.equal(journalEvidence(new Set(ids)).comparisons.length, 3);
+  assert.equal(journalEvidence(new Set(ids)).comparisons.length, 4);
+  assert.equal(journalEvidence(new Set(['plumb-stone', 'dry-gauge'])).comparisons.length, 1);
   assert.equal(journalEvidence(new Set(['threshold', 'landing', 'crown', 'silt-gate'])).comparisons.length, 0);
+});
+
+test('the workshop porch and open doorway lead to a raised floor between solid walls', () => {
+  const front = workshop.depth / 2;
+  const floor = ground(workshop.x, workshop.z) + workshopRise;
+  let lastHeight = floor;
+  for (let step = 0; step <= 20; step++) {
+    const localZ = front - 0.3 + (porchLength + 0.3) * step / 20;
+    const { x, z } = cottageWorld(0, localZ, workshop);
+    assert.ok(canWalk(x, z));
+    const height = walkingHeight(x, z);
+    assert.ok(Math.abs(height - lastHeight) < 0.07);
+    lastHeight = height;
+  }
+  const side = cottageWorld(0.8, front, workshop);
+  assert.equal(canWalk(side.x, side.z), false);
+  assert.equal(walkingHeight(workshop.x, workshop.z), floor);
+  const bench = cottageWorld(workbench.x, workbench.z, workshop);
+  assert.equal(canWalk(bench.x, bench.z), false);
+});
+
+test('grass detail tiers reuse buffers, reduce geometry and density, and restore near detail', () => {
+  const scene = new Scene();
+  const tufts = Array.from({ length: 12 }, (_, i) => ({
+    x: i * 0.5, y: 1, z: 2, sx: 0.38, sy: 0.81, sz: 0.48, rotation: i, color: new Color('#798754'),
+  }));
+  const vegetation = makeGrassField(scene, tufts, { value: 0 }, { value: 0 });
+  const [tile] = scene.children;
+  const matrix = tile.instanceMatrix;
+  const closeGeometry = tile.geometry;
+  vegetation({ x: 5, z: 2 });
+  assert.equal(tile.count, tufts.length);
+  vegetation({ x: 49, z: 2 });
+  const middleCount = tile.count;
+  const middleGeometry = tile.geometry;
+  assert.ok(middleCount < tufts.length);
+  assert.ok(middleGeometry.attributes.position.count < closeGeometry.attributes.position.count);
+  vegetation({ x: 76, z: 2 });
+  assert.ok(tile.count < middleCount);
+  assert.ok(tile.geometry.attributes.position.count < middleGeometry.attributes.position.count);
+  vegetation({ x: 102, z: 2 });
+  assert.equal(tile.visible, false);
+  vegetation({ x: 5, z: 2 });
+  assert.ok(tile.visible);
+  assert.equal(tile.count, tufts.length);
+  assert.equal(tile.geometry, closeGeometry);
+  assert.equal(tile.instanceMatrix, matrix);
+  assert.equal(updateGrassDetail(0, 16), 0);
+  assert.equal(updateGrassDetail(1, 16), 1);
 });

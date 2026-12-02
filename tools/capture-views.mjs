@@ -1,10 +1,10 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
+import { launchBrowser } from './browser.mjs';
 
 const [source, output, routeName, mode] = process.argv.slice(2);
-if (!source || !output) throw new Error('Usage: node tools/capture-views.mjs <checkout> <output directory> [east|sight] [stats]');
+if (!source || !output) throw new Error('Usage: node tools/capture-views.mjs <checkout> <output directory> [east|sight|grove|workshop] [stats]');
 const eastViews = [
   { name: 'crown-descent', x: 35.5, z: -42, yaw: 2.86, pitch: -0.14 },
   { name: 'reed-bend', x: 25, z: -24, yaw: 2.86, pitch: -0.12 },
@@ -17,7 +17,21 @@ const sightViews = [
   { name: 'joined', x: 44.7, z: -10.2, yaw: Math.PI / 2, pitch: 0.041 },
   { name: 'separated', x: 44.7, z: -11.35, yaw: 1.49, pitch: 0.041 },
 ];
-const views = routeName === 'east' ? eastViews : routeName === 'sight' ? sightViews : [
+const groveViews = [
+  { name: 'overlook', x: -18, z: 34, yaw: -0.17, pitch: -0.07 },
+  { name: 'woodland', x: -20, z: 36.0, yaw: 1.01, pitch: 0.09 },
+  { name: 'canopy', x: -18.4, z: 30, yaw: -0.57, pitch: 0.18 },
+  { name: 'hamlet', x: -18.2, z: 17.4, yaw: 1.18, pitch: -0.015 },
+  { name: 'lane', x: -20.6, z: 11.6, yaw: 0.76, pitch: -0.01 },
+  { name: 'workshop', x: -22.85, z: 15.96, yaw: 1.10, pitch: -0.15 },
+  { name: 'crossing', x: -15, z: 13, yaw: -1.79, pitch: -0.09, time: 45 },
+  { name: 'crossing-mist', x: -15, z: 13, yaw: -1.79, pitch: -0.09, time: 15 },
+];
+const workshopViews = [
+  { name: 'workbench', x: -23.67, z: 15.26, yaw: 0.71, pitch: -0.43 },
+  { name: 'doorway', x: -20.95, z: 17.73, yaw: 0.82, pitch: -0.10 },
+];
+const views = { east: eastViews, sight: sightViews, grove: groveViews, workshop: workshopViews }[routeName] ?? [
   { name: 'fork', x: -21.2, z: -27.8, yaw: 0.37, pitch: -0.12 },
   { name: 'approach', x: -25.7, z: -39.0, yaw: 0.12, pitch: -0.11 },
   { name: 'return-view', x: -24.5, z: -46.0, yaw: -2.05, pitch: -0.10 },
@@ -33,10 +47,7 @@ let browser;
 
 try {
   await server.listen();
-  browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
-    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
-  });
+  browser = await launchBrowser();
   const page = await browser.newPage({ viewport: { width: 880, height: 550 }, reducedMotion: 'reduce' });
   const errors = [];
   page.on('console', entry => { if (entry.type() === 'error') errors.push(entry.text()); });
@@ -44,10 +55,11 @@ try {
   await page.route(url => url.pathname === '/src/main.js', async route => {
     const response = await route.fetch();
     // Fixed viewpoints support visual comparison. The shipped client has no camera test API.
-    const capture = `window.captureView = ({ x, z, yaw: heading, pitch: tilt }) => {
+    const capture = `window.captureView = ({ x, z, yaw: heading, pitch: tilt, time }) => {
       camera.position.set(x, (typeof walkingHeight === 'function' ? walkingHeight(x, z) : ground(x, z)) + 1.67, z);
       yaw = heading;
       pitch = tilt;
+      if (typeof time === 'number') elapsed = time;
       document.getElementById('message').textContent = '';
     };
     window.captureStats = () => {

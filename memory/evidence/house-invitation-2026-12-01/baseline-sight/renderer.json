@@ -1,0 +1,10 @@
+{
+  "joined": {
+    "calls": 113,
+    "triangles": 83780
+  },
+  "separated": {
+    "calls": 122,
+    "triangles": 87311
+  }
+}

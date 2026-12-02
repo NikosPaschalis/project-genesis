@@ -1,16 +1,28 @@
 import * as THREE from 'three';
 import { crossing, deckHeight } from './geography.js';
+import { workshopSurface } from './workshop-art.js';
 
 export function makeCrossing(scene) {
   const { west, east, z, halfWidth } = crossing;
-  const timber = new THREE.MeshStandardMaterial({ roughness: 0.91 });
-  const stone = new THREE.MeshStandardMaterial({ color: '#4f5751', roughness: 1, flatShading: true });
+  const grain = workshopSurface('raw_wooden_floor_01');
+  const timber = new THREE.MeshStandardMaterial({ ...grain, roughness: 0.91, normalScale: new THREE.Vector2(0.39, 0.39) });
+  timber.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', `
+      #include <uv_vertex>
+      vec2 grainOffset = vec2(fract(instanceMatrix[3].x * 0.414), fract(instanceMatrix[3].x * 0.672));
+      vMapUv += grainOffset;
+      vNormalMapUv += grainOffset;
+    `);
+  };
+  const stone = new THREE.MeshStandardMaterial({
+    color: '#a29d89', ...workshopSurface('rock_wall_16'), roughness: 1, normalScale: new THREE.Vector2(0.56, 0.56),
+  });
   const box = new THREE.BoxGeometry();
   const plankCount = 61;
   const stride = (east - west) / plankCount;
   const planks = new THREE.InstancedMesh(box, timber, plankCount);
   const pose = new THREE.Object3D();
-  const wood = ['#81674c', '#725941', '#8e7254', '#665444'].map(color => new THREE.Color(color));
+  const wood = ['#d3b99e', '#c5ab8e', '#d2b798', '#bfab93'].map(color => new THREE.Color(color));
   for (let i = 0; i < plankCount; i++) {
     const x = west + (i + 0.5) * stride;
     const angle = Math.atan2(deckHeight(x + stride / 2) - deckHeight(x - stride / 2), stride);
@@ -22,6 +34,7 @@ export function makeCrossing(scene) {
     planks.setColorAt(i, wood[(i * 7 + Math.floor(i / 6)) % wood.length]);
   }
   scene.add(planks);
+  planks.receiveShadow = true;
 
   const batches = new Map();
   function beam(x, y, atZ, sx, sy, sz, material) {
@@ -39,7 +52,9 @@ export function makeCrossing(scene) {
     beam(x, y - 0.39, z, 1.3, 0.47, 3.86, stone);
   }
 
-  const edgeWood = new THREE.MeshStandardMaterial({ color: '#5f4936', roughness: 0.94 });
+  const edgeWood = new THREE.MeshStandardMaterial({
+    color: '#9e896d', ...grain, roughness: 0.94, normalScale: new THREE.Vector2(0.38, 0.38),
+  });
   for (const side of [-1, 1]) {
     const atZ = z + side * (halfWidth + 0.06);
     for (let x = west + 0.4; x < east; x += 3.1) {
@@ -59,5 +74,6 @@ export function makeCrossing(scene) {
       mesh.setMatrixAt(i, block.matrix);
     }
     scene.add(mesh);
+    mesh.receiveShadow = true;
   }
 }
