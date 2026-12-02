@@ -19,6 +19,8 @@ try {
   const wet = page.getByRole('checkbox', { name: 'Wet surfaces' });
   const rain = page.getByRole('checkbox', { name: 'Rain', exact: true });
   const overcast = page.getByRole('checkbox', { name: 'Overcast' });
+  const low = page.getByRole('checkbox', { name: 'Low water view' });
+  const marker = page.getByRole('checkbox', { name: 'Survey marker' });
   const water = page.getByRole('combobox', { name: 'Water' });
   await mkdir(output, { recursive: true });
 
@@ -58,6 +60,21 @@ try {
   await water.selectOption('reflected');
   await rain.uncheck();
   await capture('shore-wet');
+  await water.selectOption('bank');
+  await capture('shore-bank-response');
+  await low.check();
+  const bankEdge = await capture('low-bank-response');
+  await water.selectOption('reflected');
+  const reflectedEdge = await capture('low-reflections');
+  assert.ok(!bankEdge.equals(reflectedEdge), 'Expected the bank response to change the matched low view');
+  await marker.check();
+  const markedBank = await capture('low-marker-reflections');
+  assert.ok(!markedBank.equals(reflectedEdge), 'Expected the marker to change the matched low view');
+  await water.selectOption('depth');
+  await capture('low-marker-depth');
+  await water.selectOption('reflected');
+  await marker.uncheck();
+  await low.uncheck();
   await wet.uncheck();
   await capture('shore-overcast-dry');
   await overcast.uncheck();

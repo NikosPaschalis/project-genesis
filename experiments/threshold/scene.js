@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { reflector } from 'three/tsl';
+import { reflector, uniform } from 'three/tsl';
 import { cleavedSlate } from '../slate/slate.js';
 import { eave, shorelineSurfaces } from './materials.js';
 import { bank, depthWater, lakeSky, originalWater, waterline } from './water.js';
@@ -61,10 +61,11 @@ export function buildShore(scene, time, wet, rain, waterLight) {
   scene.add(ground);
 
   const mirror = reflector({ resolutionScale: 0.5, bounces: false });
+  const bankStudy = uniform(0);
   const water = {
     original: originalWater(time, rain),
     depth: depthWater(time, rain, ...waterLight),
-    reflected: depthWater(time, rain, ...waterLight, mirror),
+    reflected: depthWater(time, rain, ...waterLight, mirror, bankStudy),
   };
   const lake = new THREE.Mesh(new THREE.PlaneGeometry(120, 74), water.original);
   lake.rotation.x = -Math.PI / 2;
@@ -110,6 +111,16 @@ export function buildShore(scene, time, wet, rain, waterLight) {
   // Timber joinery defines the edge of shelter and frames the first view of the shore.
   const iron = new THREE.MeshStandardMaterial({ color: '#303332', roughness: 0.67 });
   const glass = new THREE.MeshBasicMaterial({ color: '#ffd598', toneMapped: false });
+  const survey = new THREE.Group();
+  const post = block(0, 0.07, 0, 0.20, 1.68, 0.22);
+  const cap = block(0, 0.9, 0, 0.25, 0.075, 0.25, iron);
+  const cut = new THREE.MeshStandardMaterial({ color: '#998661', roughness: 0.86 });
+  survey.add(post, cap, block(0, 0.54, 0.115, 0.12, 0.035, 0.01, cut),
+    block(0, 0.37, 0.115, 0.082, 0.025, 0.01, cut));
+  survey.position.set(-0.88, 0, -7.43);
+  survey.rotation.z = -0.08;
+  survey.visible = false;
+  scene.add(survey);
   for (const side of [-1, 1]) {
     for (const z of [-1.12, 2.88]) {
       block(side * 1.64, 1.29, z, 0.23, 2.57, 0.26);
@@ -152,7 +163,11 @@ export function buildShore(scene, time, wet, rain, waterLight) {
   vegetation.setAttribute('position', new THREE.Float32BufferAttribute(stems, 3));
   vegetation.computeVertexNormals();
   scene.add(new THREE.Mesh(vegetation, foliage));
-  return mode => { lake.material = water[mode]; };
+  return (mode, showMarker) => {
+    bankStudy.value = Number(mode === 'bank');
+    lake.material = water[mode === 'bank' ? 'reflected' : mode];
+    survey.visible = showMarker;
+  };
 }
 
 export function buildRain(scene) {

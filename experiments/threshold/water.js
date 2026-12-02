@@ -44,12 +44,21 @@ export function lakeSky(horizon, keyDirection, cloudy) {
   return sky;
 }
 
-export function depthWater(time, rain, horizon, keyDirection, cloudy, mirror = null) {
+export function depthWater(time, rain, horizon, keyDirection, cloudy, mirror = null, bankStudy = 0) {
   const material = new MeshBasicNodeMaterial({ transparent: true });
   const p = positionWorld.xz;
   const toEye = cameraPosition.sub(positionWorld);
   const distance = toEye.length();
   const eye = toEye.normalize();
+
+  const bentZ = positionWorld.z.add(positionWorld.x.mul(bank.bendFrequency).sin().mul(bank.bendScale));
+  const taper = smoothstep(bank.low, bank.high, bentZ);
+  const verge = smoothstep(bank.vergeStart, bank.vergeEnd, positionWorld.x.abs());
+  const raisedBank = p.dot(vec2(0.9, 0.5)).sin().mul(bank.vergeRelief).add(bank.vergeHeight);
+  const bedHeight = taper.oneMinus().mul(bank.bottom).add(taper.mul(verge).mul(raisedBank));
+  const waterDepth = bedHeight.negate().add(waterline).max(0);
+  const depth = smoothstep(0.015, 0.53, waterDepth);
+  const calm = mix(1, mix(0.32, 1, smoothstep(0.02, 0.34, waterDepth)), bankStudy);
 
   const phaseShift = mx_noise_float(positionWorld.mul(vec3(0.31, 0.1, 0.35))).mul(2.2);
   const swells = p.dot(vec2(1.32, 1.15)).sub(time.mul(0.73)).add(phaseShift).sin();
@@ -58,17 +67,10 @@ export function depthWater(time, rain, horizon, keyDirection, cloudy, mirror = n
   const bands = vec2(swells.mul(0.036).add(cross.mul(0.027)), swells.mul(0.029).sub(cross.mul(0.037)));
   const farWater = smoothstep(13, 33, distance);
   const slope = bands.mul(0.74).add(vec2(breakup, breakup.mul(-0.8)).mul(0.060))
-    .mul(mix(0.75, 1.1, rain)).mul(mix(1, 0.24, farWater));
+    .mul(mix(0.75, 1.1, rain)).mul(mix(1, 0.24, farWater)).mul(calm);
   const normal = vec3(slope.x, 1, slope.y).normalize();
   const angle = eye.dot(normal).clamp(0, 1);
   const fresnel = angle.oneMinus().pow(5).mul(0.96).add(0.04);
-  const bentZ = positionWorld.z.add(positionWorld.x.mul(bank.bendFrequency).sin().mul(bank.bendScale));
-  const taper = smoothstep(bank.low, bank.high, bentZ);
-  const verge = smoothstep(bank.vergeStart, bank.vergeEnd, positionWorld.x.abs());
-  const raisedBank = p.dot(vec2(0.9, 0.5)).sin().mul(bank.vergeRelief).add(bank.vergeHeight);
-  const bedHeight = taper.oneMinus().mul(bank.bottom).add(taper.mul(verge).mul(raisedBank));
-  const waterDepth = bedHeight.negate().add(waterline).max(0);
-  const depth = smoothstep(0.015, 0.53, waterDepth);
 
   const bedVariation = mx_noise_float(positionWorld.mul(vec3(2.7, 0.24, 2.9)));
   const sediment = color('#89947b').mul(bedVariation.mul(0.13).add(0.98));
@@ -84,9 +86,12 @@ export function depthWater(time, rain, horizon, keyDirection, cloudy, mirror = n
   const halfVector = keyDirection.add(eye).normalize();
   const keyGlints = normal.dot(halfVector).max(0).pow(210).mul(mix(0.54, 0.068, cloudy));
   const rings = impactRings(time, rain, distance).mul(0.46);
+  const brokenEdge = mx_noise_float(positionWorld.mul(vec3(5.1, 0.2, 4.5)).add(time.mul(0.24)));
+  const contact = smoothstep(0.004, 0.021, waterDepth).mul(smoothstep(0.03, 0.079, waterDepth).oneMinus());
+  const edgeGlint = contact.mul(smoothstep(0.04, 0.66, brokenEdge)).mul(bankStudy).mul(0.15);
   const lightTint = mix(color('#f8dfaf'), color('#c9e2e8'), cloudy);
   material.colorNode = mix(pigment, reflected, fresnel)
-    .add(lightTint.mul(keyGlints.add(rings)));
+    .add(lightTint.mul(keyGlints.add(rings).add(edgeGlint)));
   // Where the water meets the bank, let the actual bed and submerged stone show through.
   material.opacityNode = mix(mix(0.24, 0.995, depth), 1, fresnel);
   return material;

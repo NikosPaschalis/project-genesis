@@ -39,7 +39,7 @@ async function start() {
   const horizonColor = uniform(new THREE.Color());
   const keyDirection = uniform(new THREE.Vector3());
   const overcast = uniform(1);
-  const chooseWater = buildShore(scene, time, wet, rain, [horizonColor, keyDirection, overcast]);
+  const chooseWaterStudy = buildShore(scene, time, wet, rain, [horizonColor, keyDirection, overcast]);
   const updateRain = buildRain(scene);
   let distance = 0;
   let last = 0;
@@ -63,7 +63,7 @@ async function start() {
     else key.position.set(-3.4, 2.7, -12);
     keyDirection.value.subVectors(key.position, key.target.position).normalize();
     key.shadow.needsUpdate = true;
-    chooseWater(controls.elements.water.value);
+    chooseWaterStudy(controls.elements.water.value, controls.elements.marker.checked);
     dirty = true;
   }
 
@@ -87,9 +87,11 @@ async function start() {
     dirty = false;
     const z = THREE.MathUtils.lerp(2.63, -3.89, distance / 100);
     const x = 0.18 * Math.sin(distance * 0.0314);
-    const y = shoreHeight(x, z) + 1.59;
+    const low = controls.elements.low.checked;
+    const y = shoreHeight(x, z) + (low ? 0.61 : 1.59);
     camera.position.set(x, y, z);
-    camera.lookAt(x + (distance / 100) ** 2 * 4.2, y - 1.21 - distance * 0.013, z - 10);
+    const dip = low ? 0.32 + distance * 0.004 : 1.21 + distance * 0.013;
+    camera.lookAt(x + (distance / 100) ** 2 * 4.2, y - dip, z - 10);
     if (!still) time.value += dt;
     updateRain(time.value, !!rain.value);
     renderer.render(scene, camera);

@@ -20,6 +20,7 @@
       <fieldset>
         <legend>Walk</legend>
         <label>Shelter <input name="walk" type="range" min="0" max="100" value="0" aria-label="Walk from shelter to shore"> Shore</label>
+        <label><input name="low" type="checkbox"> Low water view</label>
       </fieldset>
       <fieldset>
         <legend>Conditions</legend>
@@ -30,10 +31,12 @@
       <label>Water
         <select name="water">
           <option value="reflected" selected>Reflections</option>
+          <option value="bank">Bank response</option>
           <option value="depth">Depth + sky</option>
           <option value="original">Original</option>
         </select>
       </label>
+      <label><input name="marker" type="checkbox"> Survey marker</label>
       <button id="reset" type="button">Return to shelter</button>
     </form>
     <p class="hint">Use W and S or the slider to walk. <a href="../slate/">Compare the original slate forms</a>.</p>
