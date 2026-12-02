@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shoreline Slate | Project Genesis</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Shoreline Slate</h1>
+      <p>Project Genesis material and form study</p>
+    </header>
+    <div id="view" aria-label="Interactive slate outcrop">
+      <p id="status" role="status">Preparing the slate study…</p>
+    </div>
+    <form id="controls">
+      <fieldset>
+        <legend>Form</legend>
+        <label><input type="radio" name="form" value="primitive"> Primitive</label>
+        <label><input type="radio" name="form" value="stacked"> Stacked</label>
+        <label><input type="radio" name="form" value="cleaved" checked> Cleaved</label>
+      </fieldset>
+      <fieldset>
+        <legend>Light</legend>
+        <label><input type="radio" name="light" value="clear" checked> Clear</label>
+        <label><input type="radio" name="light" value="overcast"> Overcast</label>
+      </fieldset>
+      <fieldset>
+        <legend>Surface</legend>
+        <label><input type="radio" name="surface" value="dry" checked> Dry</label>
+        <label><input type="radio" name="surface" value="uniform"> Even wetness</label>
+        <label><input type="radio" name="surface" value="wet"> Patchy wetness</label>
+      </fieldset>
+      <button id="reset" type="button">Reset view</button>
+    </form>
+    <p class="hint">Drag to orbit. Scroll or pinch to zoom.</p>
+  </main>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
