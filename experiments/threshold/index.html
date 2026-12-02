@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rain Shelter | Project Genesis</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../slate/style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Rain Shelter</h1>
+      <p>Project Genesis shoreline study</p>
+    </header>
+    <div id="view" aria-label="View from a shoreline shelter">
+      <p id="status" role="status">Preparing the shoreline…</p>
+    </div>
+    <form id="controls">
+      <fieldset>
+        <legend>Walk</legend>
+        <label>Shelter <input name="walk" type="range" min="0" max="100" value="0" aria-label="Walk from shelter to shore"> Shore</label>
+      </fieldset>
+      <fieldset>
+        <legend>Conditions</legend>
+        <label><input name="overcast" type="checkbox" checked> Overcast</label>
+        <label><input name="wet" type="checkbox" checked> Wet surfaces</label>
+        <label><input name="rain" type="checkbox" checked> Rain</label>
+      </fieldset>
+      <button id="reset" type="button">Return to shelter</button>
+    </form>
+    <p class="hint">Use W and S or the slider to walk. <a href="../slate/">Compare the original slate forms</a>.</p>
+  </main>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

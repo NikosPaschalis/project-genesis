@@ -4,6 +4,7 @@ The current playable line is v0.10.0. Begin with the [constitution](../CONSTITUT
 
 | Record | Use |
 | --- | --- |
+| [Rain shelter study](rain-shelter.md) | The slate family at walking height, shared exposure mask, and matched studies of rain and wetness |
 | [Shoreline slate lab](slate-lab.md) | Isolated shape and surface comparisons, lessons from Forever, and evidence for reusable stone geometry |
 | [West-bank art study](west-bank-art-study.md) | External visual comparisons, rendered experiments, independent criticism and the next art priority |
 | [Visual evaluation](art-evaluation.md) | Repeatable artistic review at eye height with external standards and rejection criteria |
