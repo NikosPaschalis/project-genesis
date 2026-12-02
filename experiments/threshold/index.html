@@ -27,6 +27,13 @@
         <label><input name="wet" type="checkbox" checked> Wet surfaces</label>
         <label><input name="rain" type="checkbox" checked> Rain</label>
       </fieldset>
+      <label>Water
+        <select name="water">
+          <option value="reflected" selected>Reflections</option>
+          <option value="depth">Depth + sky</option>
+          <option value="original">Original</option>
+        </select>
+      </label>
       <button id="reset" type="button">Return to shelter</button>
     </form>
     <p class="hint">Use W and S or the slider to walk. <a href="../slate/">Compare the original slate forms</a>.</p>

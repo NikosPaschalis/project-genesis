@@ -25,3 +25,5 @@ The [surface study](../experiments/threshold/materials.js) keys the stone and tr
 This is a fixed walking route with a slate composition test, so it leaves free navigation, broader ecology, and independent visual criticism open. The next terrain study can practice quieter reed silhouettes and improve the transition between stone and sediment using the same view to judge results.
 
 The lab lives at `/experiments/threshold/` on the existing Vite dev server. Press W or S or move the slider. Reproduce the images with `node tools/capture-threshold.mjs http://127.0.0.1:5173/experiments/threshold/ releases/threshold-final`. Reduced motion freezes the weather for the comparisons. The browser check also exercises normal animated conditions.
+
+The follow-up [lake water study](lake-water-study.md) adds an original-water comparison, transparent shallows, and planar reflections. This note preserves the earlier weather and shelter results.

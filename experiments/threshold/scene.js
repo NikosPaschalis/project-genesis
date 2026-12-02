@@ -1,13 +1,15 @@
 import * as THREE from 'three/webgpu';
+import { reflector } from 'three/tsl';
 import { cleavedSlate } from '../slate/slate.js';
-import { eave, shorelineSurfaces, waterSurface } from './materials.js';
+import { eave, shorelineSurfaces } from './materials.js';
+import { bank, depthWater, lakeSky, originalWater, waterline } from './water.js';
 
 const clamps = THREE.MathUtils.clamp;
 
 export function shoreHeight(x, z) {
-  const bank = THREE.MathUtils.smoothstep(z + 0.63 * Math.sin(x * 0.71), -7.3, -4.7);
-  const verge = THREE.MathUtils.smoothstep(Math.abs(x), 1.2, 4.3);
-  return -0.75 * (1 - bank) + bank * verge * (0.25 + 0.18 * Math.sin(x * 0.9 + z * 0.5));
+  const taper = THREE.MathUtils.smoothstep(z + bank.bendScale * Math.sin(x * bank.bendFrequency), bank.low, bank.high);
+  const verge = THREE.MathUtils.smoothstep(Math.abs(x), bank.vergeStart, bank.vergeEnd);
+  return bank.bottom * (1 - taper) + taper * verge * (bank.vergeHeight + bank.vergeRelief * Math.sin(x * 0.9 + z * 0.5));
 }
 
 function ridge(scene, z, width, heights, face, back) {
@@ -34,7 +36,7 @@ function ridge(scene, z, width, heights, face, back) {
   scene.add(new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
 }
 
-export function buildShore(scene, time, wet, rain) {
+export function buildShore(scene, time, wet, rain, waterLight) {
   const { stone, bed, wood } = shorelineSurfaces(wet);
   const box = new THREE.BoxGeometry();
   const block = (x, y, z, width, height, depth, material = wood) => {
@@ -58,10 +60,21 @@ export function buildShore(scene, time, wet, rain) {
   ground.receiveShadow = true;
   scene.add(ground);
 
-  const lake = new THREE.Mesh(new THREE.PlaneGeometry(120, 74), waterSurface(time, rain));
+  const mirror = reflector({ resolutionScale: 0.5, bounces: false });
+  const water = {
+    original: originalWater(time, rain),
+    depth: depthWater(time, rain, ...waterLight),
+    reflected: depthWater(time, rain, ...waterLight, mirror),
+  };
+  const lake = new THREE.Mesh(new THREE.PlaneGeometry(120, 74), water.original);
   lake.rotation.x = -Math.PI / 2;
-  lake.position.set(0, -0.24, -33);
+  lake.position.set(0, waterline, -33);
+  lake.add(mirror.target);
   scene.add(lake);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(102, 24, 14), lakeSky(...waterLight));
+  sky.material.side = THREE.BackSide;
+  sky.renderOrder = -10;
+  scene.add(sky);
   ridge(scene, -65, 110, [12, 21, 17, 7, 9, 15, 23, 18, 12], '#8f9da3', '#758494');
   ridge(scene, -45, 93, [10, 14, 8, 3.1, 3.3, 5.2, 13, 10, 8], '#7a8a91', '#62777c');
   ridge(scene, -32, 75, [6.8, 4.6, 2.7, 1.1, 0.65, 1.1, 3.9, 7.7, 6.1], '#526964', '#6a7c7c');
@@ -89,6 +102,10 @@ export function buildShore(scene, time, wet, rain) {
     [2.23, -5.6, 0.38, 0.19], [-0.87, -5.1, 0.14, 0.5], [0.72, -3.95, 0.11, 0.8]]) {
     placeStone(chip, x, z, scale, scale * 0.61, scale * 0.72, yaw, scale * 0.13);
   }
+  // Shallow, buried fragments let the transmitted bed read at the shoreline.
+  placeStone(chip, 0.34, -6.34, 0.31, 0.20, 0.26, 0.28);
+  placeStone(chip, -0.44, -6.04, 0.22, 0.12, 0.26, -0.51);
+  placeStone(chip, -1.32, -6.27, 0.43, 0.25, 0.34, 0.10);
 
   // Timber joinery defines the edge of shelter and frames the first view of the shore.
   const iron = new THREE.MeshStandardMaterial({ color: '#303332', roughness: 0.67 });
@@ -135,6 +152,7 @@ export function buildShore(scene, time, wet, rain) {
   vegetation.setAttribute('position', new THREE.Float32BufferAttribute(stems, 3));
   vegetation.computeVertexNormals();
   scene.add(new THREE.Mesh(vegetation, foliage));
+  return mode => { lake.material = water[mode]; };
 }
 
 export function buildRain(scene) {
@@ -157,6 +175,7 @@ export function buildRain(scene) {
   const material = new THREE.LineBasicMaterial({ color: '#cadce0', transparent: true, opacity: 0.19, depthWrite: false });
   const lines = new THREE.LineSegments(geometry, material);
   lines.frustumCulled = false;
+  lines.renderOrder = 2;
   scene.add(lines);
   return (time, enabled) => {
     lines.visible = enabled;

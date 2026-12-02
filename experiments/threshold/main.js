@@ -36,7 +36,10 @@ async function start() {
   const time = uniform(1.87);
   const wet = uniform(1);
   const rain = uniform(1);
-  buildShore(scene, time, wet, rain);
+  const horizonColor = uniform(new THREE.Color());
+  const keyDirection = uniform(new THREE.Vector3());
+  const overcast = uniform(1);
+  const chooseWater = buildShore(scene, time, wet, rain, [horizonColor, keyDirection, overcast]);
   const updateRain = buildRain(scene);
   let distance = 0;
   let last = 0;
@@ -47,6 +50,8 @@ async function start() {
     wet.value = Number(controls.elements.wet.checked);
     rain.value = Number(controls.elements.rain.checked);
     const horizon = cloudy ? '#82969b' : '#afa994';
+    overcast.value = Number(cloudy);
+    horizonColor.value.set(horizon);
     scene.background = new THREE.Color(horizon);
     scene.fog = new THREE.FogExp2(horizon, cloudy ? 0.035 : 0.018);
     fill.color.set(cloudy ? '#accad4' : '#d4e4de');
@@ -54,8 +59,11 @@ async function start() {
     fill.intensity = cloudy ? 1.37 : 1.81;
     key.color.set(cloudy ? '#bdd4da' : '#ffe3b5');
     key.intensity = cloudy ? 1.10 : 2.85;
-    key.position.set(-5.3, cloudy ? 8.7 : 5.3, cloudy ? -8.7 : -1.1);
+    if (cloudy) key.position.set(-5.3, 8.7, -8.7);
+    else key.position.set(-3.4, 2.7, -12);
+    keyDirection.value.subVectors(key.position, key.target.position).normalize();
     key.shadow.needsUpdate = true;
+    chooseWater(controls.elements.water.value);
     dirty = true;
   }
 

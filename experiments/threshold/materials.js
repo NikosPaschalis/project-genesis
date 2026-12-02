@@ -1,5 +1,5 @@
 import { MeshStandardNodeMaterial } from 'three/webgpu';
-import { attribute, cameraPosition, color, mix, mx_noise_float, normalWorld, positionWorld, smoothstep, vec2, vec3 } from 'three/tsl';
+import { attribute, color, mix, mx_noise_float, normalWorld, positionWorld, smoothstep, vec3 } from 'three/tsl';
 
 export const eave = -1.32;
 
@@ -27,22 +27,4 @@ export function shorelineSurfaces(wet) {
   const fiber = mx_noise_float(positionWorld.mul(vec3(24, 2.6, 24)));
   wood.colorNode = mix(color('#342b21'), color('#655344'), fiber.mul(0.39).add(0.56));
   return { stone, bed, wood };
-}
-
-export function waterSurface(time, rain) {
-  const water = new MeshStandardNodeMaterial({ roughness: 0.54, metalness: 0.12 });
-  const drift = positionWorld.z.mul(1.4).add(positionWorld.x.mul(0.36)).sub(time.mul(0.42)).sin();
-  const bands = mx_noise_float(positionWorld.mul(vec3(0.82, 0.2, 1.85)).add(drift.mul(0.16)));
-  const colorMix = smoothstep(-0.15, 0.68, bands);
-  const grid = positionWorld.xz.mul(2.4);
-  const seed = grid.floor().dot(vec2(127.1, 311.7)).sin().mul(43758.54).fract();
-  const origin = vec2(seed, seed.mul(15.91).fract()).mul(0.48).add(0.26);
-  const age = time.mul(1.2).add(seed).fract();
-  const radius = age.mul(0.21).add(0.035);
-  const ring = smoothstep(0.011, 0.044, grid.fract().sub(origin).length().sub(radius).abs()).oneMinus();
-  const near = smoothstep(8.5, 23, cameraPosition.sub(positionWorld).length()).oneMinus();
-  const activeCell = smoothstep(0.29, 0.51, seed);
-  const impacts = ring.mul(age.oneMinus()).mul(activeCell).mul(near).mul(rain).mul(0.21);
-  water.colorNode = mix(color('#486871'), color('#9aadb0'), colorMix.mul(0.26).add(impacts));
-  return water;
 }
