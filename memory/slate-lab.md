@@ -26,7 +26,7 @@ These are author observations. Independent visual criticism and in-world testing
 
 ## What is reusable
 
-The [slate geometry](../experiments/slate/slate.js) is a small, dependency-light Three.js module. It carries a consistent oblique fracture across the ledge, while fragments share the direction of the break and differ in outline and layer count. Use it as a blockout family and vary burial and neighboring material before widening the set.
+The [slate geometry](../src/slate-forms.js) is a small, dependency-light Three.js module. It carries a consistent oblique fracture across the ledge, while fragments share the direction of the break and differ in outline and layer count. Use it as a blockout family and vary burial and neighboring material before widening the set.
 
 The [material setup](../experiments/slate/main.js) uses a TSL node material on Three.js's WebGL 2 backend. The same scalar drives color and roughness. The patch mask combines low-frequency noise, face orientation and height above the bed. That gives three surface conditions without baking a different map for each. The prototype uses authored lights and a directional shadow map. TSL earns its place here as a way to control those conditions without changing the model or the camera. Its cost and appearance are still untested in the playable world. [Three.js node material documentation](https://threejs.org/docs/pages/MeshStandardNodeMaterial.html)
 

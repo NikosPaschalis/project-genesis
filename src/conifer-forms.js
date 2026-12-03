@@ -113,15 +113,15 @@ function spray(needles, ribbons, from, to, random, shade) {
   }
 }
 
-function cardWriter() {
+function cardWriter(compact) {
   const positions = [];
   const uv = [];
   return {
     add(from, to, width, roll, bow = 0) {
       const axis = to.clone().sub(from).normalize();
       const span = new Vector3().crossVectors(up, axis).normalize().applyAxisAngle(axis, roll).multiplyScalar(width / 2);
-      const rows = bow > 0 ? 3 : 1;
-      const cols = bow > 0 ? 2 : 1;
+      const rows = bow > 0 ? (compact ? 2 : 3) : 1;
+      const cols = bow > 0 && !compact ? 2 : 1;
       const point = (column, row) => {
         const u = column / cols;
         const v = row / rows;
@@ -147,14 +147,15 @@ function cardWriter() {
   };
 }
 
-export function coniferGeometry(value = 45, grouped = false) {
+export function coniferGeometry(value = 45, grouped = false, compact = false) {
   const random = seed(value);
   const wood = meshWriter();
   const needles = grouped ? null : meshWriter();
   const ribbons = grouped ? null : meshWriter();
-  const cards = cardWriter();
+  const cards = cardWriter(compact);
   const trunk = new THREE.CatmullRomCurve3(trunkPath.map(point => new Vector3(...point)));
-  tube(wood, trunk, 18, grouped ? 11 : 9, t => 0.27 * (1 - t) ** 1.23 + 0.018 + 0.16 * Math.exp(-t * 27), 0);
+  tube(wood, trunk, compact ? 12 : 18, grouped && !compact ? 11 : 9,
+    t => 0.27 * (1 - t) ** 1.23 + 0.018 + 0.16 * Math.exp(-t * 27), 0);
 
   for (let i = 0; i < 6; i++) {
     const theta = i / 6 * tau + (random() - 0.5) * 0.6;
@@ -163,7 +164,7 @@ export function coniferGeometry(value = 45, grouped = false) {
       trunk.getPoint(0.055), at.clone().multiplyScalar(0.41).setY(0.15),
       at.clone().multiplyScalar(0.69 + random() * 0.36).setY(-0.15),
     ]);
-    tube(wood, root, 4, 6, t => 0.08 * (1 - t) + 0.014, theta);
+    tube(wood, root, compact ? 2 : 4, 6, t => 0.08 * (1 - t) + 0.014, theta);
   }
 
   for (const [level, width, phase, count] of grouped ? groupedWhorls : whorls) {
@@ -183,7 +184,7 @@ export function coniferGeometry(value = 45, grouped = false) {
       bend.x += 0.08 * length;
       end.x += 0.17 * length;
       const branch = new THREE.CatmullRomCurve3([origin, bend, end]);
-      tube(wood, branch, grouped ? 7 : 5, 6,
+      tube(wood, branch, compact ? 4 : grouped ? 7 : 5, compact ? 5 : 6,
         t => length * ((grouped ? 0.028 : 0.041) * (1 - t) ** 1.36 + 0.005), azimuth);
       const live = grouped
         ? (level > 0.32 && (level < 0.64 || level > 0.74 || radial.x > -0.33)) || radial.x > 0.60
@@ -208,10 +209,10 @@ export function coniferGeometry(value = 45, grouped = false) {
         const out = start.clone().addScaledVector(side, hand * breadth)
           .addScaledVector(radial, length * (0.13 + random() * 0.09))
           .addScaledVector(up, length * (0.02 + (random() - 0.46) * 0.25));
-        if (!grouped || live || j === 1 || j === 4) {
+        if ((!grouped || live || j === 1 || j === 4) && (!compact || j % 2 || j === 4)) {
           const middle = start.clone().lerp(out, 0.54).addScaledVector(up, -length * 0.045);
           const twig = grouped ? new THREE.CatmullRomCurve3([start, middle, out]) : new THREE.LineCurve3(start, out);
-          tube(wood, twig, grouped ? 2 : 1, 4, u => length * ((grouped ? 0.008 : 0.012) * (1 - u) + 0.0025), azimuth + j);
+          tube(wood, twig, grouped && !compact ? 2 : 1, 4, u => length * ((grouped ? 0.008 : 0.012) * (1 - u) + 0.0025), azimuth + j);
         }
         const shine = 0.2 + 0.53 * level + 0.25 * random();
         const fork = start.clone().lerp(out, 0.29);

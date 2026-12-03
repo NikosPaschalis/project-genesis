@@ -3,8 +3,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cottages, cottageWorld, porchLength, workshopRise } from './bridgekeepers-layout.js';
 import { ground } from './geography.js';
 import { dressWorkshop, workshopSurface } from './workshop-art.js';
+import { wetSurface } from './reach-weather.js';
 
-export function makeBridgekeepers(scene, onAssetsReady) {
+export function makeBridgekeepers(scene, onAssetsReady, weather) {
   const stone = workshopSurface('rock_wall_16');
   const wood = workshopSurface('raw_wooden_floor_01');
   const plasterMaps = workshopSurface('plastered_wall_04');
@@ -23,9 +24,14 @@ export function makeBridgekeepers(scene, onAssetsReady) {
   const tile = ['#456c65', '#a45840', '#596976'].map(color => material({ color }));
   const doorPaint = material({ color: '#51776d', ...wood, normalScale: new THREE.Vector2(0.45, 0.45) });
   const stonePath = material({ color: '#c5b794', ...pavingMaps, normalScale: new THREE.Vector2(0.56, 0.56) });
+  if (weather) {
+    for (const surface of [footing, timber, boards, stonePath, ...plaster]) wetSurface(surface, weather.wet);
+    for (const surface of [...roof, ...tile]) wetSurface(surface, weather.wet, { cover: false });
+  }
   const batches = new Map();
   const pose = new THREE.Object3D();
   let updateWorkshopDetails;
+  let porchLight;
 
   function add(geometry, surface, x, y, z, rotation = [0, 0, 0]) {
     pose.position.set(x, y, z);
@@ -155,9 +161,9 @@ export function makeBridgekeepers(scene, onAssetsReady) {
     const building = flush(cottage);
     if (!inhabited) return;
     updateWorkshopDetails = dressWorkshop(building, onAssetsReady);
-    const lantern = new THREE.PointLight('#ffbb70', 6.6, 6.5, 2);
-    lantern.position.set(-0.87, 1.96, front + 0.64);
-    building.add(lantern);
+    porchLight = new THREE.PointLight('#ffbb70', 6.6, 6.5, 2);
+    porchLight.position.set(-0.87, 1.96, front + 0.64);
+    building.add(porchLight);
     const workLight = new THREE.PointLight('#ffc28d', 3.6, 4.2, 2);
     workLight.position.set(0.38, 2.0, -0.45);
     building.add(workLight);
@@ -181,5 +187,8 @@ export function makeBridgekeepers(scene, onAssetsReady) {
   for (const piece of batches.get(stonePath)) piece.dispose();
   paving.receiveShadow = true;
   scene.add(paving);
-  return updateWorkshopDetails;
+  return position => {
+    updateWorkshopDetails(position);
+    if (weather) porchLight.intensity = 6.6 + weather.cloud.value * 4.1 + weather.night.value * 8.5;
+  };
 }

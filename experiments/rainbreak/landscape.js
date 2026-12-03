@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { coniferGeometry } from '../conifer/tree.js';
-import { makeBoughMap } from '../conifer/bough-map.js';
-import { cleavedSlate } from '../slate/slate.js';
+import { coniferGeometry } from '../../src/conifer-forms.js';
+import { makeBoughMap } from '../../src/bough-map.js';
+import { cleavedSlate } from '../../src/slate-forms.js';
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const trail = new THREE.Color('#a08a6d');

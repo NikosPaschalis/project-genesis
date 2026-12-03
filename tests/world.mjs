@@ -13,6 +13,28 @@ import {
 } from '../src/geography.js';
 import { findObservation } from '../src/observations.js';
 import { reedBed } from '../src/reeds.js';
+import { makeReachWeather, readReachWeather } from '../src/reach-weather.js';
+
+test('a passing shower leaves the Reach wet after the direct light returns', () => {
+  const weather = makeReachWeather();
+  const clearLight = weather.key.value;
+  assert.equal(weather.rain.value, 0);
+  weather.update(50);
+  assert.ok(weather.rain.value > 0.90 && weather.wet.value > 0.90);
+  assert.ok(weather.key.value < clearLight / 3);
+  weather.update(78);
+  assert.equal(weather.rain.value, 0);
+  assert.equal(weather.key.value, clearLight);
+  assert.ok(weather.wet.value > 0.60);
+  weather.update(120);
+  assert.ok(weather.wet.value < 0.20);
+
+  assert.equal(readReachWeather('?weather=unknown'), null);
+  const moonlight = makeReachWeather(readReachWeather('?weather=moon'));
+  moonlight.update(50);
+  assert.equal(moonlight.night.value, 1);
+  assert.equal(moonlight.rain.value, 0);
+});
 
 test('lake depth follows the rendered slope and leaves uncovered water opaque', () => {
   const positions = new Float32BufferAttribute([

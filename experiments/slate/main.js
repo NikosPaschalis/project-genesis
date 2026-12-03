@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, color, mix, mx_noise_float, normalWorld, positionWorld, smoothstep, uniform, vec3 } from 'three/tsl';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { cleavedSlate } from './slate.js';
+import { cleavedSlate } from '../../src/slate-forms.js';
 
 const view = document.querySelector('#view');
 const status = document.querySelector('#status');

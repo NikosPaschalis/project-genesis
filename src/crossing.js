@@ -3,8 +3,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import waymarkUrl from './assets/west-bank-waymark.glb?url&no-inline';
 import { crossing, deckHeight, ground, westBankWaymark } from './geography.js';
 import { workshopSurface } from './workshop-art.js';
+import { wetSurface } from './reach-weather.js';
 
-export function makeCrossing(scene) {
+export function makeCrossing(scene, wetness) {
   const { west, east, z, halfWidth } = crossing;
   new GLTFLoader().loadAsync(waymarkUrl).then(({ scene: waymark }) => {
     const { x, z, yaw } = westBankWaymark;
@@ -26,6 +27,10 @@ export function makeCrossing(scene) {
   const stone = new THREE.MeshStandardMaterial({
     color: '#a29d89', ...workshopSurface('rock_wall_16'), roughness: 1, normalScale: new THREE.Vector2(0.56, 0.56),
   });
+  if (wetness) {
+    wetSurface(timber, wetness, { cover: false });
+    wetSurface(stone, wetness, { cover: false });
+  }
   const box = new THREE.BoxGeometry();
   const plankCount = 61;
   const stride = (east - west) / plankCount;
@@ -64,6 +69,7 @@ export function makeCrossing(scene) {
   const edgeWood = new THREE.MeshStandardMaterial({
     color: '#9e896d', ...grain, roughness: 0.94, normalScale: new THREE.Vector2(0.38, 0.38),
   });
+  if (wetness) wetSurface(edgeWood, wetness, { cover: false });
   for (const side of [-1, 1]) {
     const atZ = z + side * (halfWidth + 0.06);
     for (let x = west + 0.4; x < east; x += 3.1) {

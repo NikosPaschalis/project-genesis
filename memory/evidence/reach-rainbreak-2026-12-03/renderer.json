@@ -1,0 +1,30 @@
+{
+  "overlook": {
+    "calls": 269,
+    "triangles": 273359
+  },
+  "descent": {
+    "calls": 220,
+    "triangles": 153055
+  },
+  "doorway-sun": {
+    "calls": 82,
+    "triangles": 119304
+  },
+  "doorway-rain": {
+    "calls": 83,
+    "triangles": 119304
+  },
+  "doorway-wet-sun": {
+    "calls": 82,
+    "triangles": 119304
+  },
+  "under-roof": {
+    "calls": 96,
+    "triangles": 339088
+  },
+  "crossing": {
+    "calls": 61,
+    "triangles": 151710
+  }
+}

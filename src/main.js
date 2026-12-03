@@ -12,6 +12,8 @@ import { expeditionKey, readExpedition } from './expedition.js';
 import { findObservation } from './observations.js';
 import { landscape } from './landscape.js';
 import { readArtStudy } from './art-study.js';
+import { makeReachAtmosphere } from './reach-atmosphere.js';
+import { readReachWeather } from './reach-weather.js';
 
 const get = (id) => document.getElementById(id);
 const canvas = get('world');
@@ -27,7 +29,7 @@ const boundKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown
 const storageKey = 'genesis:quiet-reach:journal:1';
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const compass = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-let renderer, animate, drag, near, noteSite, noticeTimer, playAudio;
+let renderer, animate, atmosphere, drag, near, noteSite, noticeTimer, playAudio;
 let exploring = false;
 let soundOn = false;
 let yaw = spawn.yaw;
@@ -82,7 +84,9 @@ function resize() {
   camera.aspect = width / height;
   camera.fov = camera.aspect < 0.8 ? 70 : 57;
   camera.updateProjectionMatrix();
+  if (atmosphere) renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6, 1536 / width, 1050 / height));
   renderer.setSize(width, height, false);
+  atmosphere?.resize(canvas.width, canvas.height);
 }
 
 function announce(message) {
@@ -230,7 +234,8 @@ function draw(now) {
   }
   animate(elapsed, camera.position);
   if (soundOn) playAudio.listen(camera.position.x, camera.position.z, yaw);
-  renderer.render(scene, camera);
+  if (atmosphere) atmosphere.render();
+  else renderer.render(scene, camera);
 }
 
 try {
@@ -240,9 +245,16 @@ try {
   renderer.toneMappingExposure = 1.05;
   // The grove and cottages are static, so their sun shadow map can be reused.
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
-  animate = landscape(scene, () => { renderer.shadowMap.needsUpdate = true; }, readArtStudy(location.search));
+  const stage = landscape(scene, () => { renderer.shadowMap.needsUpdate = true; },
+    readArtStudy(location.search), readReachWeather(location.search));
+  animate = stage.update;
+  if (stage.weather) {
+    renderer.info.autoReset = false;
+    atmosphere = makeReachAtmosphere(renderer, scene, camera, stage);
+  }
   placeCamera(spawn);
   resize();
   renderer.setAnimationLoop(draw);

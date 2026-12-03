@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { reflector, uniform } from 'three/tsl';
-import { cleavedSlate } from '../slate/slate.js';
+import { cleavedSlate } from '../../src/slate-forms.js';
 import { eave, shorelineSurfaces } from './materials.js';
 import { bank, depthWater, lakeSky, originalWater, waterline } from './water.js';
 

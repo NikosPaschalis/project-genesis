@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { launchBrowser } from './browser.mjs';
 
-const [source, output, routeName, mode, study] = process.argv.slice(2);
-if (!source || !output) throw new Error('Usage: node tools/capture-views.mjs <checkout> <output directory> [east|sight|grove|workshop|crossing|art|water] [stats|frames] [light|landform|combined|composed|balanced]');
+const [source, output, routeName, mode, study, weather] = process.argv.slice(2);
+if (!source || !output) throw new Error('Usage: node tools/capture-views.mjs <checkout> <output directory> [east|sight|grove|workshop|crossing|art|water|weather] [stats|frames] [art study] [weather preset]');
 const eastViews = [
   { name: 'crown-descent', x: 35.5, z: -42, yaw: 2.86, pitch: -0.14 },
   { name: 'reed-bend', x: 25, z: -24, yaw: 2.86, pitch: -0.12 },
@@ -52,7 +52,17 @@ const waterViews = [
   { name: 'bridge-channel', x: 3.2, z: 12, yaw: -0.12, pitch: -0.29, time: 45 },
   { name: 'east-shallows', x: 16.8, z: -39, yaw: 1.38, pitch: -0.43, time: 45 },
 ];
-const viewGroups = { east: eastViews, sight: sightViews, grove: groveViews, workshop: workshopViews, crossing: crossingViews, art: artViews, water: waterViews };
+const doorway = { x: -21.8, z: 16.8, yaw: 0.85, pitch: -0.06 };
+const weatherViews = [
+  { ...groveViews[0], time: 6 },
+  { name: 'descent', x: -17.5, z: 29, yaw: 0.13, pitch: -0.13, time: 6 },
+  { name: 'doorway-sun', ...doorway, time: 6 },
+  { name: 'doorway-rain', ...doorway, time: 50 },
+  { name: 'doorway-wet-sun', ...doorway, time: 78 },
+  { name: 'under-roof', x: -23.54, z: 15.29, yaw: 0.85 - Math.PI, pitch: -0.07, time: 50 },
+  { ...groveViews[6], time: 50 },
+];
+const viewGroups = { east: eastViews, sight: sightViews, grove: groveViews, workshop: workshopViews, crossing: crossingViews, art: artViews, water: waterViews, weather: weatherViews };
 const views = viewGroups[routeName] ?? [
   { name: 'fork', x: -21.2, z: -27.8, yaw: 0.37, pitch: -0.12 },
   { name: 'approach', x: -25.7, z: -39.0, yaw: 0.12, pitch: -0.11 },
@@ -97,6 +107,7 @@ try {
   const { port } = server.httpServer.address();
   const url = new URL(`http://127.0.0.1:${port}`);
   if (study) url.searchParams.set('art', study);
+  if (weather) url.searchParams.set('weather', weather);
   await page.goto(url.href, { waitUntil: 'networkidle' });
   const enter = page.getByRole('button', { name: 'Enter the Reach' });
   if (!(await enter.isVisible()) && errors.length) throw new Error(errors.join('\n'));

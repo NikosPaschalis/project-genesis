@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { cleavedSlate } from '../slate/slate.js';
-import { coniferGeometry } from './tree.js';
-import { makeBoughMap } from './bough-map.js';
+import { cleavedSlate } from '../../src/slate-forms.js';
+import { coniferGeometry } from '../../src/conifer-forms.js';
+import { makeBoughMap } from '../../src/bough-map.js';
 
 const view = document.querySelector('#view');
 const status = document.querySelector('#status');

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { cottageCovers, hamletLaneDistance } from './bridgekeepers-layout.js';
 import { ground, reedStairDistance, spurDistance, trailDistance } from './geography.js';
 import { barkPaint, paleBarkPaint, seeded } from './surface-art.js';
+import { coniferGeometry } from './conifer-forms.js';
+import { makeBoughMap } from './bough-map.js';
 
 const stands = [
   [-25.7, 39.1, 6.8, 16], [-25.6, 30.9, 5.7, 12],
@@ -115,11 +117,11 @@ function limb(from, to, radius) {
   };
 }
 
-function plant(scene, geometry, material, items, { casts = true, compact } = {}) {
+function plant(scene, geometry, material, items, { casts = true, compact, tileSize = 32 } = {}) {
   const tiles = new Map();
   for (const item of items) {
     const [x, , z] = item.position;
-    const key = `${Math.floor(x / 32)},${Math.floor(z / 32)}`;
+    const key = `${Math.floor(x / tileSize)},${Math.floor(z / tileSize)}`;
     if (!tiles.has(key)) tiles.set(key, []);
     tiles.get(key).push(item);
   }
@@ -153,23 +155,35 @@ function plant(scene, geometry, material, items, { casts = true, compact } = {})
   };
 }
 
-export function makeShoreGrove(scene) {
+export function makeShoreGrove(scene, rainbreak) {
   const random = seeded(502);
   const pineColors = ['#416f53', '#46836b', '#365e50', '#597d52', '#64804c'].map(value => new THREE.Color(value));
   const leafColors = ['#97a942', '#72a053', '#adc05f', '#9d9f51', '#78964c'].map(value => new THREE.Color(value));
   const pick = values => values[Math.floor(random() * values.length)];
   const trunks = [];
   const firs = [];
+  const articulated = [[], []];
   const limbs = [];
   const leaves = [];
   const ferns = [];
   const planted = birches.map(([x, z]) => [x, z]);
   function pine(x, z, height, reach) {
     const y = ground(x, z);
+    const aspect = 0.83 + random() * 0.22;
+    const color = pick(pineColors);
+    const yaw = random() * 6.28;
+    const lean = (random() - 0.5) * 0.12;
+    const westDescent = x > -32.5 && x < -5.7 && z > 16.3;
+    const eastLanding = x > 33 && x < 49 && z > -4 && z < 22;
+    if (rainbreak && (westDescent || eastLanding)) {
+      const variant = Number(Math.sin(x * 13.1 + z * 2.71) > 0);
+      const width = reach / 2.17;
+      articulated[variant].push({ position: [x, y - 0.12, z], scale: [width, height / 8.16, width * aspect], yaw, lean });
+      return;
+    }
     trunks.push(limb([x, y - 0.23, z], [x + 0.14, y + height * 0.72, z], height * 0.035));
     firs.push({
-      position: [x, y + height * 0.31, z], scale: [reach, height * 0.69, reach * (0.83 + random() * 0.22)],
-      color: pick(pineColors), yaw: random() * 6.28, lean: (random() - 0.5) * 0.12,
+      position: [x, y + height * 0.31, z], scale: [reach, height * 0.69, reach * aspect], color, yaw, lean,
     });
   }
   // Two close trunks frame the walking corridor at the overlook.
@@ -201,8 +215,9 @@ export function makeShoreGrove(scene) {
       const radial = height * (0.16 + 0.10 * random());
       const end = [x + Math.cos(angle) * radial, y + height * (0.64 + 0.32 * random()), z + Math.sin(angle) * radial];
       limbs.push(limb([x + 0.16, y + height * (0.43 + i * 0.07), z], end, height * 0.024));
+      const crownSize = rainbreak ? 0.76 + 0.12 * Math.sin(i * 2.71) : 1;
       leaves.push({
-        position: end, scale: [radial * 0.83, radial * 0.66, radial * 0.76],
+        position: end, scale: [radial * 0.83 * crownSize, radial * 0.66 * crownSize, radial * 0.76 * crownSize],
         color: pick(leafColors), yaw: angle,
       });
     }
@@ -220,6 +235,17 @@ export function makeShoreGrove(scene) {
   const canopy = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.94 });
   plant(scene, branch, new THREE.MeshStandardMaterial({ map: barkPaint(), color: '#b8a18e', roughness: 0.96 }), trunks);
   const updateFirs = plant(scene, pineCanopy(), canopy, firs, { compact: pineCanopy(true) });
+  if (rainbreak) {
+    const pineWood = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96 });
+    const map = makeBoughMap();
+    map.anisotropy = 4;
+    const sprays = new THREE.MeshStandardMaterial({ map, alphaTest: 0.41, side: THREE.DoubleSide, roughness: 0.90 });
+    for (const [i, placements] of articulated.entries()) {
+      const pine = coniferGeometry(i === 0 ? 45 : 73, true, true);
+      plant(scene, pine.wood, pineWood, placements, { tileSize: 16 });
+      plant(scene, pine.cards, sprays, placements, { tileSize: 16 });
+    }
+  }
   plant(scene, branch, new THREE.MeshStandardMaterial({ map: paleBarkPaint(), roughness: 0.91 }), limbs);
   plant(scene, broadCanopy(), canopy, leaves);
   plant(scene, fernGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.92 }), ferns, { casts: false });

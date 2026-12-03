@@ -83,7 +83,7 @@ try {
   await cloud.check();
   await capture('path-cloud-grouped');
   const atlas = await page.evaluate(async () => {
-    const { makeBoughMap } = await import('./bough-map.js');
+    const { makeBoughMap } = await import('/src/bough-map.js');
     return makeBoughMap().image.toDataURL();
   });
   await writeFile(join(output, 'bough-atlas.png'), Buffer.from(atlas.split(',')[1], 'base64'));

@@ -13,6 +13,8 @@ import { groundPaint } from './surface-art.js';
 import { discoveries, ground, measureHouse, plumbStone, reedStairDistance, shorePath, spurDistance, trailDistance, waterline, westBankWaymark } from './geography.js';
 import { makePlumbStone } from './plumb-stone.js';
 import { makeStudyRidges, makeStudyShore, shoreStudyWeight } from './art-study.js';
+import { makeReachRain, makeReachWeather, wetSurface } from './reach-weather.js';
+import { cleavedSlate } from './slate-forms.js';
 
 function generator(seed) {
   return () => {
@@ -31,6 +33,8 @@ const skyFragment = /* glsl */`
 uniform vec3 sun;
 uniform float time;
 uniform float weather;
+uniform float night;
+uniform float storm;
 varying vec3 direction;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -48,8 +52,8 @@ void main() {
   vec3 horizon = mix(vec3(0.34, 0.51, 0.51), vec3(0.72, 0.52, 0.34), pow(facing, 5.0));
   vec3 color = mix(horizon, vec3(0.050, 0.17, 0.23), smoothstep(0.0, 0.66, h));
   float angular = distance(ray, sun);
-  color += vec3(0.42, 0.23, 0.10) * exp(-angular * 7.0);
-  color = mix(color, vec3(1.0, 0.83, 0.55), 0.96 * (1.0 - smoothstep(0.025, 0.028, angular)));
+  color += vec3(0.42, 0.23, 0.10) * exp(-angular * 7.0) * (1.0 - 0.84 * storm);
+  color = mix(color, vec3(1.0, 0.83, 0.55), 0.96 * (1.0 - smoothstep(0.025, 0.028, angular)) * (1.0 - 0.98 * storm));
 
   vec2 p = ray.xz / (0.19 + h) * vec2(3.2, 10.0) + vec2(14.0 - time * 0.026, 3.0 + time * 0.009);
   float cloud = noise(p) * 0.58 + noise(p * 2.13) * 0.29 + noise(p * 4.27) * 0.13;
@@ -57,13 +61,16 @@ void main() {
   color = mix(color, mix(vec3(0.38, 0.47, 0.48), vec3(0.90, 0.64, 0.43), pow(facing, 4.0)), veil * 0.62);
   float cover = smoothstep(0.36, 0.76, cloud) * (0.41 + 0.59 * smoothstep(0.01, 0.13, h));
   color = mix(color, mix(vec3(0.19, 0.29, 0.33), vec3(0.48, 0.47, 0.41), pow(facing, 5.0)), cover * weather * 0.65);
+  vec3 moonSky = mix(vec3(0.037, 0.078, 0.127), vec3(0.012, 0.026, 0.060), smoothstep(0.0, 0.63, h));
+  moonSky += vec3(0.19, 0.35, 0.65) * (exp(-angular * 6.0) * 0.48 + 1.0 - smoothstep(0.014, 0.018, angular));
+  color = mix(color, moonSky, night);
   gl_FragColor = vec4(color, 1.0);
   #include <colorspace_fragment>
 }`;
 
-function makeSky(scene, time, weather, key) {
+function makeSky(scene, time, weather, key, weatherState) {
   const material = new THREE.ShaderMaterial({
-    uniforms: { sun: { value: key }, time, weather },
+    uniforms: { sun: { value: key }, time, weather, night: weatherState?.night ?? { value: 0 }, storm: weatherState?.rain ?? { value: 0 } },
     vertexShader: `varying vec3 direction;
       void main() { direction = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: skyFragment,
@@ -76,7 +83,7 @@ function makeSky(scene, time, weather, key) {
   return dome;
 }
 
-function makeTerrain(scene, study) {
+function makeTerrain(scene, study, weatherState) {
   const random = generator(39);
   const geometry = new THREE.PlaneGeometry(214, 232, 110, 116);
   geometry.rotateX(-Math.PI / 2);
@@ -140,6 +147,7 @@ function makeTerrain(scene, study) {
       `);
     };
   }
+  if (weatherState) wetSurface(material, weatherState.wet);
   const terrain = new THREE.Mesh(faces, material);
   terrain.receiveShadow = true;
   scene.add(terrain);
@@ -211,7 +219,7 @@ function makeMountains(scene) {
   }
 }
 
-function makeWater(scene, time, weather, study, key, terrain) {
+function makeWater(scene, time, weather, study, key, terrain, weatherState) {
   const width = 205;
   const length = 220;
   const centerZ = -44;
@@ -220,6 +228,7 @@ function makeWater(scene, time, weather, study, key, terrain) {
     transparent: true,
     uniforms: {
       time, weather, water: { value: water }, sky: { value: sky }, sun: { value: key },
+      rain: weatherState?.rain ?? { value: 0 }, night: weatherState?.night ?? { value: 0 },
       studyWeight: { value: study.balanced ? 0.51 : Number(study.light) },
       depthMap: { value: depthMap },
       depthRange: { value: depthRange },
@@ -233,7 +242,7 @@ function makeWater(scene, time, weather, study, key, terrain) {
         gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
       }`,
     fragmentShader: /* glsl */`
-      uniform float time, weather, studyWeight;
+      uniform float time, weather, studyWeight, rain, night;
       uniform float depthRange;
       uniform sampler2D depthMap;
       uniform vec3 water, sky, sun;
@@ -254,12 +263,22 @@ function makeWater(scene, time, weather, study, key, terrain) {
         vec3 color = mix(water * (0.58 + (0.055 * a + 0.032 * b) * chop), sky * 0.56, fresnel);
         vec3 reflectedSky = mix(vec3(0.125, 0.25, 0.27), vec3(0.46, 0.39, 0.28), pow(max(dot(refl, sun), 0.0), 8.0));
         color = mix(color, mix(water * 0.37, reflectedSky, fresnel), studyWeight * 0.83);
-        color += vec3(0.85, 0.57, 0.27) * glow * (0.41 + 0.58 * ripple) * (1.0 - weather * 0.60);
+        color += mix(vec3(0.85, 0.57, 0.27), vec3(0.23, 0.43, 0.76), night) * glow *
+          (0.41 + 0.58 * ripple) * (1.0 - weather * 0.60);
         color += vec3(0.15, 0.25, 0.22) * ripple * distanceFade * mix(0.30, 0.06, studyWeight);
         float bedDepth = texture2D(depthMap, lakeUv).r * depthRange;
         float shallows = (1.0 - smoothstep(0.06, 1.04, bedDepth)) * (1.0 - fresnel);
         shallows *= 1.0 - smoothstep(26.0, 65.0, distanceToEye);
         color = mix(color, vec3(0.19, 0.28, 0.20), shallows * 0.34);
+        color *= mix(vec3(1.0), vec3(0.51, 0.67, 0.90), night);
+        if (rain > 0.02 && distanceToEye < 28.0) {
+          vec2 grid = world.xz * 1.50;
+          float phase = fract(sin(dot(floor(grid), vec2(127.1, 311.7))) * 43758.54);
+          vec2 center = vec2(phase, fract(phase * 14.37)) * 0.48 + 0.26;
+          float age = fract(time * 1.25 + phase);
+          float ring = 1.0 - smoothstep(0.014, 0.036, abs(length(fract(grid) - center) - (0.05 + age * 0.23)));
+          color += vec3(0.12, 0.15, 0.16) * ring * (1.0 - age) * rain * (1.0 - smoothstep(10.0, 28.0, distanceToEye));
+        }
         gl_FragColor = vec4(color, 1.0 - shallows * 0.72);
         #include <colorspace_fragment>
       }`,
@@ -287,7 +306,7 @@ function instancer(scene, geometry, material, items) {
   return mesh;
 }
 
-function makePlants(scene, time, weather, study) {
+function makePlants(scene, time, weather, study, weatherState) {
   const houseAisle = (x, z, width) => x > 24 && x < 45.5 && Math.abs(z - measureHouse.z) < width;
   const plumbDistance = (x, z) => Math.hypot(x - plumbStone.x, z - plumbStone.z);
   const random = generator(42);
@@ -374,11 +393,33 @@ function makePlants(scene, time, weather, study) {
     if (!rockTiles.has(key)) rockTiles.set(key, []);
     rockTiles.get(key).push(rock);
   }
-  const rockShape = new THREE.IcosahedronGeometry(1, 0);
-  const rockMaterial = new THREE.MeshStandardMaterial({ flatShading: true });
+  const rockShape = weatherState ? cleavedSlate(true) : new THREE.IcosahedronGeometry(1, 0);
+  const rockMaterial = new THREE.MeshStandardMaterial({ flatShading: true, vertexColors: Boolean(weatherState), roughness: 0.92 });
+  if (weatherState) {
+    wetSurface(rockMaterial, weatherState.wet, { strata: true });
+    const pale = new THREE.Color('#f5f0e2');
+    for (const tile of rockTiles.values()) {
+      for (const stone of tile) {
+        stone.color = stone.color.clone().lerp(pale, 0.77);
+        stone.y -= stone.sy * 0.25;
+      }
+    }
+    const ledges = [
+      [-23.8, 29.8, 1.49, 2.82, 1.53, 0.53, -0.07], [-24.9, 29.2, 1.66, 2.12, 1.22, 0.68, 0.13],
+      [-24.0, 27.1, 1.56, 1.32, 1.07, 0.74, 0.10], [-22.9, 24.7, 0.95, 1.10, 0.90, 0.88, 0.11],
+      [-24.15, 32.3, 1.68, 1.95, 1.49, 0.73, 0.03], [-21.12, 30.0, 0.98, 1.04, 0.81, 0.83, -0.15],
+      [-12.9, 26.8, 1.23, 0.64, 0.95, 0.78, -0.08], [-14.52, 28.31, 0.78, 0.48, 0.72, 0.99, -0.07],
+      [-28.55, 17.76, 1.34, 1.03, 1.12, 0.16, -0.06], [-24.6, 19.25, 0.85, 0.94, 0.81, 0.25, -0.14],
+      [29.9, -17.4, 1.38, 1.22, 1.24, 0.68, -0.02], [31.3, -18.1, 1.03, 0.91, 0.73, 0.81, 0.13],
+    ].map(([x, z, sx, sy, sz, rotation, tilt]) => ({ x, y: ground(x, z) - sy * 0.13, z, sx, sy, sz, rotation, tilt, color: pale }));
+    const bank = instancer(scene, cleavedSlate(), rockMaterial, ledges);
+    bank.castShadow = true;
+    bank.receiveShadow = true;
+  }
   const rockBatches = Array.from(rockTiles.values(), tile => {
     const mesh = instancer(scene, rockShape, rockMaterial, tile);
     mesh.computeBoundingSphere();
+    mesh.receiveShadow = Boolean(weatherState);
     return mesh;
   });
 
@@ -596,14 +637,15 @@ function makeDrift(scene) {
   return points;
 }
 
-export function landscape(scene, onAssetsReady, study) {
+export function landscape(scene, onAssetsReady, study, weatherPreset) {
   scene.fog = new THREE.FogExp2(study.light ? '#8caab1' : '#9eaeb0', 0.0058);
   const time = { value: 0 };
-  const weather = { value: 0.35 };
+  const weatherState = !study.light && !study.landform ? makeReachWeather(weatherPreset) : null;
+  const weather = weatherState?.cloud ?? { value: 0.35 };
   const key = study.composed
     ? new THREE.Vector3(study.balanced ? 0.20 : -0.42, 0.33, -0.94).normalize()
-    : sun;
-  const dome = makeSky(scene, time, weather, key);
+    : weatherState ? new THREE.Vector3(0.66, 0.43, -1).normalize() : sun;
+  const dome = makeSky(scene, time, weather, key, weatherState);
   const fill = new THREE.HemisphereLight(
     study.light ? '#aed7ed' : '#d5e7ee', study.light ? '#756049' : '#777765', 1.24,
   );
@@ -617,6 +659,7 @@ export function landscape(scene, onAssetsReady, study) {
   sunlight.shadow.camera.updateProjectionMatrix();
   sunlight.shadow.normalBias = 0.07;
   sunlight.shadow.bias = -0.00015;
+  if (weatherState) sunlight.shadow.radius = 1.8;
   scene.add(sunlight, sunlight.target);
   const skylight = new THREE.DirectionalLight('#afc8eb', study.light ? 0.56 : 0.36);
   skylight.position.set(-40, 22, 60);
@@ -624,13 +667,14 @@ export function landscape(scene, onAssetsReady, study) {
 
   if (study.landform) makeStudyRidges(scene, study.composed);
   else makeMountains(scene);
-  const terrain = makeTerrain(scene, study);
-  makeWater(scene, time, weather, study, key, terrain);
-  makeLakeMist(scene, time, weather);
-  const updatePlants = makePlants(scene, time, weather, study);
-  const updateFirs = makeShoreGrove(scene);
-  const updateWorkshop = makeBridgekeepers(scene, onAssetsReady);
-  makeCrossing(scene);
+  const terrain = makeTerrain(scene, study, weatherState);
+  makeWater(scene, time, weather, study, key, terrain, weatherState);
+  const updateRain = weatherState ? makeReachRain(scene, time, weatherState.rain) : null;
+  if (!weatherState) makeLakeMist(scene, time, weather);
+  const updatePlants = makePlants(scene, time, weather, study, weatherState);
+  const updateFirs = makeShoreGrove(scene, Boolean(weatherState));
+  const updateWorkshop = makeBridgekeepers(scene, onAssetsReady, weatherState);
+  makeCrossing(scene, weatherState?.wet);
   makeMeasureHouse(scene, study.composed);
   if (study.composed) makeStudyShore(scene, study.balanced);
   const reedTime = makeReeds(scene);
@@ -638,29 +682,43 @@ export function landscape(scene, onAssetsReady, study) {
   const movePlumb = makePlumbStone(scene);
   const drift = makeDrift(scene);
 
-  return (elapsed, position) => {
+  function update(elapsed, position) {
     dome.position.copy(position);
     updatePlants(position);
     updateFirs(position);
-    updateWorkshop(position);
     time.value = elapsed;
-    weather.value = 0.39 + Math.sin(elapsed * 0.105) * 0.33;
-    sunlight.intensity = 2.55 - weather.value * 1.18;
-    scene.fog.density = 0.00465 + weather.value * 0.0042;
-    if (study.light) {
-      sunlight.intensity = 3.25 - weather.value * 2.12;
-      fill.intensity = 1.34 + weather.value * 0.52;
-      scene.fog.density = 0.0039 + weather.value * 0.0045;
-      if (study.balanced) {
-        sunlight.intensity -= 0.29;
-        fill.intensity += 0.18;
-        scene.fog.density += 0.00032;
+    if (weatherState) {
+      weatherState.update(elapsed);
+      updateRain(position);
+      sunlight.intensity = weatherState.key.value;
+      sunlight.color.copy(weatherState.sun);
+      fill.intensity = weatherState.fill.value;
+      fill.color.copy(weatherState.sky);
+      fill.groundColor.copy(weatherState.bounce);
+      skylight.intensity = 0.33 - weatherState.night.value * 0.19;
+      scene.fog.color.copy(weatherState.air);
+      scene.fog.density = weatherState.haze.value;
+    } else {
+      weather.value = 0.39 + Math.sin(elapsed * 0.105) * 0.33;
+      sunlight.intensity = 2.55 - weather.value * 1.18;
+      scene.fog.density = 0.00465 + weather.value * 0.0042;
+      if (study.light) {
+        sunlight.intensity = 3.25 - weather.value * 2.12;
+        fill.intensity = 1.34 + weather.value * 0.52;
+        scene.fog.density = 0.0039 + weather.value * 0.0045;
+        if (study.balanced) {
+          sunlight.intensity -= 0.29;
+          fill.intensity += 0.18;
+          scene.fog.density += 0.00032;
+        }
       }
     }
+    updateWorkshop(position);
     reedTime.value = elapsed;
     drift.position.set(Math.sin(elapsed * 0.17) * 1.5, Math.sin(elapsed * 0.4) * 0.5, 0);
     pendant.rotation.y = elapsed * 0.16;
     pendant.position.y = 10.72 + Math.sin(elapsed * 0.72) * 0.38;
     movePlumb(elapsed);
-  };
+  }
+  return { update, sunlight, key, time, weather: weatherState };
 }
