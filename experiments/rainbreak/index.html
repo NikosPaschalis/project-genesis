@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rainbreak Pass | Project Genesis</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main>
+    <header><h1>Rainbreak Pass</h1></header>
+    <div id="view"><p id="status" role="status">Preparing the pass</p></div>
+    <form id="controls">
+      <fieldset>
+        <legend>Weather</legend>
+        <label><input type="radio" name="weather" value="sun" checked> Sunbreak</label>
+        <label><input type="radio" name="weather" value="cloud"> Overcast</label>
+        <label><input type="radio" name="weather" value="rain"> Rain</label>
+        <label><input type="radio" name="weather" value="moon"> Moonlit mist</label>
+        <button id="passing" type="button" aria-pressed="false">Passing shower</button>
+      </fieldset>
+      <fieldset>
+        <legend>Fog</legend>
+        <label><input type="radio" name="fog" value="local" checked> Local volume</label>
+        <label><input type="radio" name="fog" value="distance"> Distance only</label>
+      </fieldset>
+      <div id="trail-controls">
+        <label for="walk">Trail position</label>
+        <input id="walk" type="range" min="0" max="100" step="0.1" value="0">
+        <div class="stops">
+          <button type="button" data-stop="0">Approach</button>
+          <button type="button" data-stop="54">Bend</button>
+          <button type="button" data-stop="100">Shelter</button>
+        </div>
+      </div>
+    </form>
+    <p class="hint">Use W and S to walk the trail. Drag the scene to look around.</p>
+  </main>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

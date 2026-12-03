@@ -4,6 +4,7 @@ The current playable line is v0.10.0. Begin with the [constitution](../CONSTITUT
 
 | Record | Use |
 | --- | --- |
+| [Rainbreak Pass](rainbreak-pass.md) | Timber Hearth and Warcraft Forever reference study, matched local fog and distance-fog renders, and an interactive weather sequence |
 | [Shore Pine craft study](conifer-craft.md) | Conifer structure, original foliage atlas, route-height comparison, and controlled branch attachment study |
 | [Shallows in the playable Reach](reach-shallows.md) | Terrain-derived transparency, matched bridge and shore captures, and renderer checks |
 | [Founder water references](water-ideas.md) | Six supplied images, local shoreline experiment, and lessons for water and atmosphere |
