@@ -10,7 +10,7 @@ import { makeGrassField } from './grass-field.js';
 import { groveShade, makeShoreGrove } from './shore-grove.js';
 import { groundPaint } from './surface-art.js';
 
-import { discoveries, ground, measureHouse, plumbStone, reedStairDistance, shorePath, spurDistance, trailDistance, waterline, westBankWaymark } from './geography.js';
+import { discoveries, ground, measureHouse, plumbStone, reedStairDistance, shorePath, spurDistance, trailDistance, waterline, westBankWaymark, westDescent, westDrain } from './geography.js';
 import { makePlumbStone } from './plumb-stone.js';
 import { makeStudyRidges, makeStudyShore, shoreStudyWeight } from './art-study.js';
 import { makeReachRain, makeReachWeather, wetSurface } from './reach-weather.js';
@@ -31,6 +31,7 @@ const sun = new THREE.Vector3(0.58, 0.292, -1).normalize();
 
 const skyFragment = /* glsl */`
 uniform vec3 sun;
+uniform vec3 moon;
 uniform float time;
 uniform float weather;
 uniform float night;
@@ -52,8 +53,9 @@ void main() {
   vec3 horizon = mix(vec3(0.34, 0.51, 0.51), vec3(0.72, 0.52, 0.34), pow(facing, 5.0));
   vec3 color = mix(horizon, vec3(0.050, 0.17, 0.23), smoothstep(0.0, 0.66, h));
   float angular = distance(ray, sun);
-  color += vec3(0.42, 0.23, 0.10) * exp(-angular * 7.0) * (1.0 - 0.84 * storm);
-  color = mix(color, vec3(1.0, 0.83, 0.55), 0.96 * (1.0 - smoothstep(0.025, 0.028, angular)) * (1.0 - 0.98 * storm));
+  float solarVisibility = (1.0 - 0.85 * smoothstep(0.42, 0.92, weather)) * (1.0 - 0.84 * storm);
+  color += vec3(0.42, 0.23, 0.10) * exp(-angular * 7.0) * solarVisibility;
+  color = mix(color, vec3(1.0, 0.83, 0.55), 0.96 * (1.0 - smoothstep(0.025, 0.028, angular)) * solarVisibility);
 
   vec2 p = ray.xz / (0.19 + h) * vec2(3.2, 10.0) + vec2(14.0 - time * 0.026, 3.0 + time * 0.009);
   float cloud = noise(p) * 0.58 + noise(p * 2.13) * 0.29 + noise(p * 4.27) * 0.13;
@@ -62,7 +64,10 @@ void main() {
   float cover = smoothstep(0.36, 0.76, cloud) * (0.41 + 0.59 * smoothstep(0.01, 0.13, h));
   color = mix(color, mix(vec3(0.19, 0.29, 0.33), vec3(0.48, 0.47, 0.41), pow(facing, 5.0)), cover * weather * 0.65);
   vec3 moonSky = mix(vec3(0.037, 0.078, 0.127), vec3(0.012, 0.026, 0.060), smoothstep(0.0, 0.63, h));
-  moonSky += vec3(0.19, 0.35, 0.65) * (exp(-angular * 6.0) * 0.48 + 1.0 - smoothstep(0.014, 0.018, angular));
+  float moonAngle = distance(ray, moon);
+  float lunarVisibility = (1.0 - smoothstep(0.45, 0.92, weather) * 0.92) * (1.0 - cover * weather * 0.76);
+  moonSky += vec3(0.035, 0.047, 0.065) * cover * weather * 0.63;
+  moonSky += vec3(0.21, 0.37, 0.68) * (exp(-moonAngle * 6.0) * 0.42 + 1.0 - smoothstep(0.014, 0.018, moonAngle)) * lunarVisibility;
   color = mix(color, moonSky, night);
   gl_FragColor = vec4(color, 1.0);
   #include <colorspace_fragment>
@@ -70,7 +75,8 @@ void main() {
 
 function makeSky(scene, time, weather, key, weatherState) {
   const material = new THREE.ShaderMaterial({
-    uniforms: { sun: { value: key }, time, weather, night: weatherState?.night ?? { value: 0 }, storm: weatherState?.rain ?? { value: 0 } },
+    uniforms: { sun: { value: weatherState?.sunDirection ?? key }, moon: { value: weatherState?.moonDirection ?? key },
+      time, weather, night: weatherState?.night ?? { value: 0 }, storm: weatherState?.rain ?? { value: 0 } },
     vertexShader: `varying vec3 direction;
       void main() { direction = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: skyFragment,
@@ -110,6 +116,9 @@ function makeTerrain(scene, study, weatherState) {
   const damp = new THREE.Color('#546150');
   const exposed = new THREE.Color('#977a50');
   const tread = new THREE.Color('#b9a883');
+  const duff = new THREE.Color('#525340');
+  const compactTread = new THREE.Color('#988668');
+  const drainBed = new THREE.Color('#625b49');
   for (let i = 0; i < points.count; i += 3) {
     const x = (points.getX(i) + points.getX(i + 1) + points.getX(i + 2)) / 3;
     const z = (points.getZ(i) + points.getZ(i + 1) + points.getZ(i + 2)) / 3;
@@ -117,10 +126,17 @@ function makeTerrain(scene, study, weatherState) {
     const color = grass.clone().lerp(loam, 0.5 + 0.5 * Math.sin(x * 0.15 + z * 0.15));
     color.lerp(forestSoil, groveShade(x, z) * 0.77);
     color.lerp(sand, 1 - smooth(y, -0.6, 1.5));
-    color.lerp(trail, (1 - smooth(trailDistance(x, z), 0.8, 3.0)) * 0.82);
+    const broadTrail = weatherState ? 1 - smooth(z, 20.0, 25.0) : 1;
+    color.lerp(trail, (1 - smooth(trailDistance(x, z), 0.8, 3.0)) * broadTrail * 0.82);
     color.lerp(gravel, (1 - smooth(spurDistance(x, z), 0.65, 2.6)) * 0.77);
     color.lerp(shale, (1 - smooth(reedStairDistance(x, z), 0.85, 2.9)) * 0.86);
     color.lerp(lane, (1 - smooth(hamletLaneDistance(x, z), 0.5, 1.85)) * 0.92);
+    if (weatherState) {
+      const descent = westDescent(z) * (1 - smooth(Math.abs(x - shorePath(z)), 4.7, 7.4));
+      const offTread = smooth(trailDistance(x, z), 0.56, 1.60);
+      const patch = 0.56 + 0.25 * Math.sin(x * 0.86 + z * 0.72) * Math.cos(z * 0.50);
+      color.lerp(duff, descent * offTread * patch);
+    }
     const perFace = random();
     color.multiplyScalar(study.composed ? 0.982 + perFace * 0.036 : 0.91 + perFace * 0.18);
     if (study.landform) {
@@ -147,7 +163,27 @@ function makeTerrain(scene, study, weatherState) {
       `);
     };
   }
-  if (weatherState) wetSurface(material, weatherState.wet);
+  if (weatherState) {
+    material.onBeforeCompile = shader => {
+      shader.uniforms.compactTread = { value: compactTread };
+      shader.uniforms.drainBed = { value: drainBed };
+      shader.fragmentShader = 'uniform vec3 compactTread, drainBed;\n' + shader.fragmentShader.replace('#include <color_fragment>', `
+        #include <color_fragment>
+        float stretch = smoothstep(20.0, 25.0, vWeatherPoint.z) * (1.0 - smoothstep(34.4, 38.2, vWeatherPoint.z));
+        if (stretch > 0.0) {
+          float pathX = -18.0 + 2.4 * (1.0 - 0.76 * smoothstep(22.4, 30.7, vWeatherPoint.z)) * sin((vWeatherPoint.z - 20.0) * 0.077);
+          float ragged = 0.14 * sin(vWeatherPoint.z * 3.22) + 0.08 * sin(vWeatherPoint.z * 8.31);
+          float treadMask = 1.0 - smoothstep(0.54, 1.31, abs(vWeatherPoint.x - pathX) + ragged);
+          float drainX = pathX - 1.66 + 0.15 * sin(vWeatherPoint.z * 0.62);
+          float drainMask = 1.0 - smoothstep(0.14, 0.63, abs(vWeatherPoint.x - drainX));
+          float grit = dot(texture2D(map, vMapUv).rgb, vec3(0.2126, 0.7152, 0.0722));
+          diffuseColor.rgb = mix(diffuseColor.rgb, compactTread * (0.50 + grit * 0.54), treadMask * stretch * 0.89);
+          diffuseColor.rgb = mix(diffuseColor.rgb, drainBed * (0.62 + grit * 0.40), drainMask * stretch * 0.79);
+        }
+      `);
+    };
+    wetSurface(material, weatherState.wet);
+  }
   const terrain = new THREE.Mesh(faces, material);
   terrain.receiveShadow = true;
   scene.add(terrain);
@@ -370,7 +406,7 @@ function makePlants(scene, time, weather, study, weatherState) {
     const cutoff = study.balanced ? (nearWater ? -1.15 : -0.16) : (nearWater ? -0.3 : 0.72);
     return weight < 0.27 || drift > cutoff || sy < 0.16;
   }) : meadow;
-  const updateGrass = makeGrassField(scene, studyMeadow, time, weather);
+  const updateGrass = makeGrassField(scene, studyMeadow, time, weatherState?.wind ?? weather);
 
   const rocks = [];
   const rockColors = ['#66716c', '#555f62', '#aba18b', '#7e8776', '#3e5355'].map((color) => new THREE.Color(color));
@@ -409,12 +445,27 @@ function makePlants(scene, time, weather, study, weatherState) {
       [-24.0, 27.1, 1.56, 1.32, 1.07, 0.74, 0.10], [-22.9, 24.7, 0.95, 1.10, 0.90, 0.88, 0.11],
       [-24.15, 32.3, 1.68, 1.95, 1.49, 0.73, 0.03], [-21.12, 30.0, 0.98, 1.04, 0.81, 0.83, -0.15],
       [-12.9, 26.8, 1.23, 0.64, 0.95, 0.78, -0.08], [-14.52, 28.31, 0.78, 0.48, 0.72, 0.99, -0.07],
+      [-21.9, 32.2, 1.28, 2.58, 1.67, 0.43, -0.09], [-22.3, 30.5, 1.41, 2.16, 1.36, 0.63, -0.04],
+      [-21.75, 28.1, 0.99, 1.59, 1.15, 0.81, -0.13], [-20.95, 26.33, 0.78, 1.05, 0.78, 0.62, 0.08],
+      [-14.1, 32.64, 0.93, 1.02, 1.08, 0.77, -0.15], [-13.9, 30.77, 1.05, 0.65, 1.25, 0.51, 0.06],
+      [-21.0, 40.2, 1.6, 1.32, 1.53, 0.52, 0.08], [-14.42, 40.5, 1.62, 1.19, 1.51, 0.62, -0.04],
       [-28.55, 17.76, 1.34, 1.03, 1.12, 0.16, -0.06], [-24.6, 19.25, 0.85, 0.94, 0.81, 0.25, -0.14],
       [29.9, -17.4, 1.38, 1.22, 1.24, 0.68, -0.02], [31.3, -18.1, 1.03, 0.91, 0.73, 0.81, 0.13],
     ].map(([x, z, sx, sy, sz, rotation, tilt]) => ({ x, y: ground(x, z) - sy * 0.13, z, sx, sy, sz, rotation, tilt, color: pale }));
     const bank = instancer(scene, cleavedSlate(), rockMaterial, ledges);
     bank.castShadow = true;
     bank.receiveShadow = true;
+    const drainStones = [];
+    const chips = generator(1093);
+    for (let i = 0; i < 53; i++) {
+      const z = 34.0 - i * 0.205 + chips() * 0.11;
+      const x = westDrain(z) - (i % 3 === 0 ? 0.21 : 0.04) - chips() * 0.10;
+      const size = 0.11 + chips() * 0.16;
+      drainStones.push({ x, z, y: ground(x, z) - 0.022, sx: size * 0.83, sy: size * (0.32 + chips() * 0.60),
+        sz: size, rotation: 0.37 + chips() * 1.19, color: pale });
+    }
+    const lining = instancer(scene, rockShape, rockMaterial, drainStones);
+    lining.receiveShadow = true;
   }
   const rockBatches = Array.from(rockTiles.values(), tile => {
     const mesh = instancer(scene, rockShape, rockMaterial, tile);
@@ -637,14 +688,14 @@ function makeDrift(scene) {
   return points;
 }
 
-export function landscape(scene, onAssetsReady, study, weatherPreset) {
+export function landscape(scene, refreshShadows, study, weatherOptions) {
   scene.fog = new THREE.FogExp2(study.light ? '#8caab1' : '#9eaeb0', 0.0058);
   const time = { value: 0 };
-  const weatherState = !study.light && !study.landform ? makeReachWeather(weatherPreset) : null;
+  const weatherState = !study.light && !study.landform ? makeReachWeather(weatherOptions) : null;
   const weather = weatherState?.cloud ?? { value: 0.35 };
   const key = study.composed
     ? new THREE.Vector3(study.balanced ? 0.20 : -0.42, 0.33, -0.94).normalize()
-    : weatherState ? new THREE.Vector3(0.66, 0.43, -1).normalize() : sun;
+    : weatherState?.lightDirection.clone() ?? sun;
   const dome = makeSky(scene, time, weather, key, weatherState);
   const fill = new THREE.HemisphereLight(
     study.light ? '#aed7ed' : '#d5e7ee', study.light ? '#756049' : '#777765', 1.24,
@@ -668,12 +719,12 @@ export function landscape(scene, onAssetsReady, study, weatherPreset) {
   if (study.landform) makeStudyRidges(scene, study.composed);
   else makeMountains(scene);
   const terrain = makeTerrain(scene, study, weatherState);
-  makeWater(scene, time, weather, study, key, terrain, weatherState);
+  makeWater(scene, time, weather, study, weatherState?.lightDirection ?? key, terrain, weatherState);
   const updateRain = weatherState ? makeReachRain(scene, time, weatherState.rain) : null;
   if (!weatherState) makeLakeMist(scene, time, weather);
   const updatePlants = makePlants(scene, time, weather, study, weatherState);
   const updateFirs = makeShoreGrove(scene, Boolean(weatherState));
-  const updateWorkshop = makeBridgekeepers(scene, onAssetsReady, weatherState);
+  const updateWorkshop = makeBridgekeepers(scene, refreshShadows, weatherState);
   makeCrossing(scene, weatherState?.wet);
   makeMeasureHouse(scene, study.composed);
   if (study.composed) makeStudyShore(scene, study.balanced);
@@ -689,6 +740,12 @@ export function landscape(scene, onAssetsReady, study, weatherPreset) {
     time.value = elapsed;
     if (weatherState) {
       weatherState.update(elapsed);
+      const shadowStep = weatherState.key.value < 0.32 ? 0.996 : 0.9994;
+      if (key.dot(weatherState.lightDirection) < shadowStep) {
+        key.copy(weatherState.lightDirection);
+        sunlight.position.copy(sunlight.target.position).addScaledVector(key, 75);
+        refreshShadows();
+      }
       updateRain(position);
       sunlight.intensity = weatherState.key.value;
       sunlight.color.copy(weatherState.sun);

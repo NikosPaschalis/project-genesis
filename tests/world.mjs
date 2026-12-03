@@ -8,32 +8,54 @@ import { readExpedition } from '../src/expedition.js';
 import { makeGrassField, updateGrassDetail } from '../src/grass-field.js';
 import { bakeLakeDepth } from '../src/lake-depth.js';
 import {
-  canWalk, crossing, deckHeight, discoveries, ground, measureHouse, plumbStone, reedStair,
+  bounds, canWalk, crossing, deckHeight, discoveries, ground, measureHouse, plumbStone, reedStair,
   sightline, walkingHeight, waterline, waterTooDeep,
 } from '../src/geography.js';
 import { findObservation } from '../src/observations.js';
 import { reedBed } from '../src/reeds.js';
-import { makeReachWeather, readReachWeather } from '../src/reach-weather.js';
+import { makeReachWeather, reachDayLength, readReachWeather } from '../src/reach-weather.js';
 
-test('a passing shower leaves the Reach wet after the direct light returns', () => {
-  const weather = makeReachWeather();
-  const clearLight = weather.key.value;
+test('one seeded shower can span dusk and the ground dries on its own schedule', () => {
+  const weather = makeReachWeather({ seed: 378 });
+  const initialSun = weather.sunDirection.clone();
   assert.equal(weather.rain.value, 0);
-  weather.update(50);
-  assert.ok(weather.rain.value > 0.90 && weather.wet.value > 0.90);
-  assert.ok(weather.key.value < clearLight / 3);
-  weather.update(78);
+  weather.update(49);
+  assert.ok(weather.rain.value > 0.85 && weather.wet.value > 0.8);
+  assert.equal(weather.night.value, 0);
+  weather.update(113);
+  assert.ok(weather.rain.value > 0.80);
+  assert.equal(weather.night.value, 1);
+  assert.ok(weather.moonDirection.y > 0 && weather.lightDirection.equals(weather.moonDirection));
+  weather.update(151);
   assert.equal(weather.rain.value, 0);
-  assert.equal(weather.key.value, clearLight);
-  assert.ok(weather.wet.value > 0.60);
-  weather.update(120);
-  assert.ok(weather.wet.value < 0.20);
+  assert.ok(weather.wet.value > 0.4);
+  weather.update(190);
+  assert.ok(weather.wet.value < 0.15 && weather.key.value > 0.65);
+  weather.update(reachDayLength);
+  assert.ok(initialSun.distanceTo(weather.sunDirection) < 1e-10);
+});
 
-  assert.equal(readReachWeather('?weather=unknown'), null);
-  const moonlight = makeReachWeather(readReachWeather('?weather=moon'));
-  moonlight.update(50);
-  assert.equal(moonlight.night.value, 1);
-  assert.equal(moonlight.rain.value, 0);
+test('weather fronts depend on the seed independently of the starting hour', () => {
+  assert.deepEqual(readReachWeather('?time=24&seed=no'), { hour: undefined, seed: undefined });
+  const day = makeReachWeather(readReachWeather('?time=10.1&seed=378'));
+  const night = makeReachWeather(readReachWeather('?time=22.1&seed=378'));
+  const different = makeReachWeather({ hour: 10.1, seed: 235 });
+  for (const weather of [day, night, different]) weather.update(49);
+  assert.equal(day.rain.value, night.rain.value);
+  assert.equal(day.cloud.value, night.cloud.value);
+  assert.equal(day.wet.value, night.wet.value);
+  assert.equal(day.night.value, 0);
+  assert.equal(night.night.value, 1);
+  assert.notEqual(different.cloud.value, day.cloud.value);
+});
+
+test('the compact boundary leaves the expedition landmarks inside the playable footprint', () => {
+  for (const site of discoveries) {
+    assert.ok(site.x > bounds.minX && site.x < bounds.maxX && site.z > bounds.minZ && site.z < bounds.maxZ);
+  }
+  assert.equal(canWalk(-18, 30), true);
+  assert.equal(canWalk(49, -77), false);
+  assert.equal(readExpedition(JSON.stringify({ x: 49, z: -77, yaw: 0, pitch: 0 })), undefined);
 });
 
 test('lake depth follows the rendered slope and leaves uncovered water opaque', () => {

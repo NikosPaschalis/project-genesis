@@ -171,7 +171,7 @@ function move(dt) {
     const running = keys.has('ShiftLeft') || keys.has('ShiftRight');
     // Bound each collision check while allowing a slow render frame to catch up.
     const steps = Math.max(1, Math.ceil(dt / 0.04));
-    const speed = (running ? 11.5 : 7.1) * dt / (steps * Math.hypot(forward, side));
+    const speed = (running ? 11.5 : 4.65) * dt / (steps * Math.hypot(forward, side));
     const stepX = (side * Math.cos(yaw) - forward * Math.sin(yaw)) * speed;
     const stepZ = -(side * Math.sin(yaw) + forward * Math.cos(yaw)) * speed;
     for (let step = 0; step < steps; step++) {

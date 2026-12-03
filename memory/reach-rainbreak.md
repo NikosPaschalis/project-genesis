@@ -1,5 +1,7 @@
 # Rainbreak craft in The Quiet Reach
 
+The [continuous weather study](reach-compact-cycle.md) records the current play address options. The fixed weather presets described below belong to this older checkpoint.
+
 3 December 2026. After walking Rainbreak Pass, the founder asked to carry its meshes and weather into the main game. I agreed and used the west-bank descent, workshop threshold, and crossing as one continuous test route. The experimental pass remains available. The comparison baseline is `47957aa`, and the playable integration is on `reach/rainbreak`.
 
 ## What transferred

@@ -4,6 +4,7 @@ The current playable line is v0.10.0. Begin with the [constitution](../CONSTITUT
 
 | Record | Use |
 | --- | --- |
+| [Compact Reach and continuous weather](reach-compact-cycle.md) | Smaller traversal footprint, a denser descent, and seeded showers through the solar cycle |
 | [Rainbreak in the playable Reach](reach-rainbreak.md) | Pines, fractured stone, local mist and passing weather integrated into the main expedition |
 | [Rainbreak Pass](rainbreak-pass.md) | Timber Hearth and Warcraft Forever reference study, matched local fog and distance-fog renders, and an interactive weather sequence |
 | [Shore Pine craft study](conifer-craft.md) | Conifer structure, original foliage atlas, route-height comparison, and controlled branch attachment study |

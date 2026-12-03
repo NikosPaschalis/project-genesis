@@ -190,6 +190,12 @@ export function makeShoreGrove(scene, rainbreak) {
   pine(-22.15, 32.2, 9.4, 1.82);
   pine(-11.2, 37.1, 10.1, 1.72);
   planted.push([-22.15, 32.2], [-11.2, 37.1]);
+  if (rainbreak) {
+    for (const [x, z, height, reach] of [[-14.1, 32.3, 8.6, 1.62], [-21.2, 29.0, 7.7, 1.58], [-11.75, 28.7, 7.4, 1.34]]) {
+      pine(x, z, height, reach);
+      planted.push([x, z]);
+    }
+  }
   for (const [cx, cz, radius, count] of stands) {
     for (let i = 0; i < count * 5; i++) {
       const arc = random() * Math.PI * 2;
@@ -229,6 +235,24 @@ export function makeShoreGrove(scene, rainbreak) {
     const y = ground(x, z);
     const size = 0.42 + random() ** 1.5 * 0.91;
     ferns.push({ position: [x, y - 0.04, z], scale: [size, size, size], yaw: random() * 6.28, color: pick(leafColors) });
+  }
+
+  if (rainbreak) {
+    const clusters = [[-20.95, 33.25, 0.90], [-20.17, 30.34, 0.69], [-21.14, 28.06, 0.78],
+      [-19.49, 26.16, 0.53], [-14.89, 33.11, 0.86], [-14.94, 30.34, 0.68], [-14.12, 27.1, 0.77],
+      [-20.28, 23.64, 0.69], [-24.81, 18.27, 0.59], [-23.09, 17.73, 0.53]];
+    for (const [cx, cz, patch] of clusters) {
+      for (let i = 0; i < 8; i++) {
+        const angle = random() * Math.PI * 2;
+        const radius = Math.sqrt(random()) * patch;
+        const x = cx + Math.cos(angle) * radius;
+        const z = cz + Math.sin(angle) * radius;
+        if (trailDistance(x, z) < 1.36 || hamletLaneDistance(x, z) < 0.80 || cottageCovers(x, z, 0.43)) continue;
+        const size = 0.48 + random() * 0.60;
+        ferns.push({ position: [x, ground(x, z) - 0.08, z], scale: [size, size * 0.85, size], yaw: angle,
+          color: new THREE.Color('#9caa68').lerp(new THREE.Color('#6b905b'), random()) });
+      }
+    }
   }
 
   const branch = new THREE.CylinderGeometry(0.36, 1, 1, 6);

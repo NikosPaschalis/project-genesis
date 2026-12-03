@@ -3,49 +3,90 @@ import { cottages, workshopRise } from './bridgekeepers-layout.js';
 import { ground, waterline } from './geography.js';
 import { seeded } from './surface-art.js';
 
-const { lerp, smoothstep } = THREE.MathUtils;
-const moods = {
-  sunbreak: { cloud: 0.21, rain: 0, wet: 0.12, night: 0, key: 3.08, fill: 1.30, haze: 0.0039, mist: 0.53, beam: 0.87,
-    sun: '#ffe1a4', sky: '#c2d7de', bounce: '#80765b', air: '#6f8b86' },
-  overcast: { cloud: 0.79, rain: 0, wet: 0.34, night: 0, key: 0.67, fill: 1.62, haze: 0.0051, mist: 1.03, beam: 0.14,
-    sun: '#d3e2e8', sky: '#c0d8e6', bounce: '#6e7667', air: '#7e9799' },
-  rain: { cloud: 0.95, rain: 0.94, wet: 0.96, night: 0, key: 0.28, fill: 1.28, haze: 0.0065, mist: 1.63, beam: 0.04,
-    sun: '#c0d4e5', sky: '#aecbda', bounce: '#606752', air: '#68858b' },
-  moon: { cloud: 0.48, rain: 0, wet: 0.43, night: 1, key: 1.49, fill: 0.71, haze: 0.0051, mist: 1.08, beam: 1.10,
-    sun: '#8bbfff', sky: '#9ab9d3', bounce: '#47564b', air: '#4c6a84' },
-};
-const wetSun = { ...moods.sunbreak, wet: 0.69, cloud: 0.33, mist: 1.04 };
-const weatherCycle = [[0, moods.sunbreak], [13, moods.sunbreak], [26, moods.overcast], [45, moods.rain],
-  [60, moods.rain], [78, wetSun], [98, moods.sunbreak], [120, moods.sunbreak]];
-const colorNames = ['sun', 'sky', 'bounce', 'air'];
-for (const mood of [...Object.values(moods), wetSun]) {
-  for (const name of colorNames) mood[name] = new THREE.Color(mood[name]);
+const { lerp, smoothstep, euclideanModulo } = THREE.MathUtils;
+export const reachDayLength = 264;
+const dawnDirection = new THREE.Vector3(0.82, 0, -0.57).normalize();
+const noonDirection = new THREE.Vector3(0, 0.89, 0).addScaledVector(
+  new THREE.Vector3(dawnDirection.z, 0, -dawnDirection.x), 0.46,
+).normalize();
+const pigments = Object.fromEntries(Object.entries({
+  solar: '#fff0d3', horizon: '#ffb378', lunar: '#96bfff', cloud: '#c5d6e4',
+  skyDay: '#bdd3db', skyNight: '#829dbd', bounceDay: '#7d745b', bounceNight: '#4b5661',
+  airDay: '#718a8b', airNight: '#3d5874', airStorm: '#708b93', darkStorm: '#4c657d',
+}).map(([name, value]) => [name, new THREE.Color(value)]));
+
+function frontHash(cell, seed) {
+  let value = Math.imul(cell, 0x9e3779b9) ^ seed;
+  value = Math.imul(value ^ (value >>> 16), 0x21f0aaad);
+  value = Math.imul(value ^ (value >>> 15), 0x735a2d97);
+  return ((value ^ (value >>> 15)) >>> 0) / 4294967296;
+}
+
+function frontNoise(p, seed) {
+  const cell = Math.floor(p);
+  const t = smoothstep(p - cell, 0, 1);
+  return lerp(frontHash(cell, seed), frontHash(cell + 1, seed), t);
 }
 
 export function readReachWeather(search) {
-  const preset = new URLSearchParams(search).get('weather');
-  return Object.hasOwn(moods, preset) ? preset : null;
+  const params = new URLSearchParams(search);
+  const hourText = params.get('time');
+  const seedText = params.get('seed');
+  const hour = hourText?.trim() ? Number(hourText) : NaN;
+  const seed = /^\d{1,10}$/.test(seedText ?? '') ? Number(seedText) : NaN;
+  return { hour: Number.isFinite(hour) && hour >= 0 && hour < 24 ? hour : undefined,
+    seed: seed <= 0xffffffff ? seed : undefined };
 }
 
-export function makeReachWeather(preset) {
-  const scalars = ['cloud', 'rain', 'wet', 'night', 'key', 'fill', 'haze', 'mist', 'beam'];
-  const state = Object.fromEntries(scalars.map(name => [name, { value: moods.sunbreak[name] }]));
-  for (const name of colorNames) state[name] = new THREE.Color();
+export function makeReachWeather({ hour = 10.1, seed = Math.floor(Math.random() * 4294967296) } = {}) {
+  const scalars = ['cloud', 'rain', 'wet', 'wind', 'night', 'key', 'fill', 'haze', 'mist', 'beam'];
+  const state = Object.fromEntries(scalars.map(name => [name, { value: 0 }]));
+  for (const name of ['sun', 'sky', 'bounce', 'air']) state[name] = new THREE.Color();
+  const sunDirection = state.sunDirection = new THREE.Vector3();
+  const moonDirection = state.moonDirection = new THREE.Vector3();
+  const lightDirection = state.lightDirection = new THREE.Vector3();
+  const stormAir = new THREE.Color();
+  const offset = frontHash(19, seed) * 3.3;
+  const cloudsAt = seconds => 0.15 + frontNoise(seconds / 48 + offset, seed) * 0.79;
+  function rainfallAt(seconds, cloud = cloudsAt(seconds)) {
+    const moisture = frontNoise(seconds / 67 + offset * 1.24, seed ^ 0x2fee6385);
+    return 0.94 * smoothstep(cloud, 0.54, 0.84) * lerp(0.25, 1, smoothstep(moisture, 0.24, 0.75));
+  }
   function update(seconds) {
-    let a = moods[preset] ?? moods.sunbreak;
-    let b = a;
-    let t = 0;
-    if (!preset) {
-      const time = Math.max(0, seconds) % 120;
-      const next = weatherCycle.findIndex(([end]) => end > time);
-      const [startTime, start] = weatherCycle[next - 1];
-      const [endTime, end] = weatherCycle[next];
-      a = start;
-      b = end;
-      t = smoothstep(time, startTime, endTime);
+    const cloud = cloudsAt(seconds);
+    const rain = rainfallAt(seconds, cloud);
+    let residual = rain;
+    for (let delay = 4; delay <= 56; delay += 4) {
+      residual = Math.max(residual, rainfallAt(seconds - delay) * (1 - smoothstep(delay, 1, 58)));
     }
-    for (const name of scalars) state[name].value = lerp(a[name], b[name], t);
-    for (const name of colorNames) state[name].copy(a[name]).lerp(b[name], t);
+    const orbit = euclideanModulo((hour - 6) / 24 + seconds / reachDayLength, 1) * Math.PI * 2;
+    sunDirection.copy(dawnDirection).multiplyScalar(Math.cos(orbit)).addScaledVector(noonDirection, Math.sin(orbit));
+    moonDirection.copy(sunDirection).negate();
+    const altitude = sunDirection.y;
+    const daylight = smoothstep(altitude, -0.19, 0.21);
+    const solar = smoothstep(altitude, 0.0, 0.34);
+    const lunar = smoothstep(-altitude, 0.0, 0.25);
+    const clearSky = 1 - cloud;
+    const transmission = 1 - smoothstep(cloud, 0.20, 0.94) * 0.92;
+    lightDirection.copy(altitude >= 0 ? sunDirection : moonDirection);
+
+    state.cloud.value = cloud;
+    state.rain.value = rain;
+    state.wet.value = 0.08 + residual * 0.88;
+    state.wind.value = 0.21 + clearSky * 0.14 + cloud * 0.23 + rain * 0.52;
+    state.night.value = 1 - daylight;
+    state.key.value = (2.96 * solar + 1.22 * lunar) * transmission;
+    state.fill.value = lerp(0.66 + clearSky * 0.11, 1.33 + cloud * 0.23 - rain * 0.24, daylight);
+    state.haze.value = 0.0038 + cloud * 0.0016 + rain * 0.0012;
+    state.mist.value = 0.35 + cloud * 0.47 + rain * 0.59 + (1 - daylight) * 0.19 + residual * 0.11;
+    state.beam.value = (solar * 0.93 + lunar * 0.96) * transmission;
+    state.sun.copy(altitude >= 0 ? pigments.horizon : pigments.lunar);
+    if (altitude >= 0) state.sun.lerp(pigments.solar, smoothstep(altitude, 0.06, 0.6));
+    state.sun.lerp(pigments.cloud, cloud * 0.64);
+    state.sky.copy(pigments.skyNight).lerp(pigments.skyDay, daylight).lerp(pigments.cloud, rain * 0.23);
+    state.bounce.copy(pigments.bounceNight).lerp(pigments.bounceDay, daylight);
+    stormAir.copy(pigments.darkStorm).lerp(pigments.airStorm, daylight);
+    state.air.copy(pigments.airNight).lerp(pigments.airDay, daylight).lerp(stormAir, cloud * 0.64);
   }
   update(0);
   return { ...state, update };

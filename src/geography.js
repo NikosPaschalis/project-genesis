@@ -3,6 +3,7 @@ import { cottageSpace, cottageWorld, inCottageWall, porchLength, workshop, works
 
 export const spawn = { x: -18, z: 34, yaw: -0.17, pitch: -0.07 };
 export const waterline = -0.55;
+export const bounds = { minX: -43, maxX: 54, minZ: -64, maxZ: 44 };
 export const plumbStone = { x: -13.1, z: 21.3, rotation: -0.64, footprint: 1.22 };
 export const sightline = {
   x: 44.7, z: -10.2, rise: 0.037, radius: 0.076,
@@ -42,7 +43,9 @@ export const discoveries = [
 
 const smooth = MathUtils.smoothstep;
 const river = (z) => 5 + Math.sin(z * 0.046 - 0.4) * 9;
-export const shorePath = (z) => -18 + 2.4 * Math.sin((z - 20) * 0.077);
+export const shorePath = z => -18 + 2.4 * (1 - 0.76 * smooth(z, 22.4, 30.7)) * Math.sin((z - 20) * 0.077);
+export const westDescent = z => smooth(z, 20.0, 24.9) * (1 - smooth(z, 34.0, 39.0));
+export const westDrain = z => shorePath(z) - 1.66 + 0.15 * Math.sin(z * 0.62);
 
 export function trailDistance(x, z) {
   if (z > -51) {
@@ -91,7 +94,14 @@ export function ground(x, z) {
   const shelf = 2.9 * (1 - smooth(Math.hypot((x + 34) / 10, (z + 42) / 15), 0.1, 1.6));
   const spurRidge = 4.1 * Math.exp(-(((x - 34) / 5.8) ** 2 + ((z + 25) / 14) ** 2));
   const reedShelf = 2.4 * Math.exp(-(((x - 27) / 7.2) ** 2 + ((z + 5) / 11) ** 2));
-  return -2.4 + Math.max(bank, channel) * (3.8 + rolls) + overlook + embankment * 22 + mound + shelf + spurRidge + reedShelf;
+  const perimeter = Math.max(bounds.minX + 6 - x, x - bounds.maxX + 7, bounds.minZ + 6 - z, z - bounds.maxZ + 2);
+  const rim = 7.3 * smooth(perimeter, 0, 10.4);
+  const tread = shorePath(z);
+  const shoulder = 1.42 * Math.exp(-((x - tread + 4.55) ** 2) / 5.3) +
+    0.76 * Math.exp(-((x - tread - 4.18) ** 2) / 3.9 - ((z - 32.8) ** 2) / 38);
+  const gutter = 0.11 * Math.exp(-((x - westDrain(z)) ** 2) / 0.39);
+  return -2.4 + Math.max(bank, channel) * (3.8 + rolls) + overlook + embankment * 22 + mound + shelf + spurRidge + reedShelf +
+    rim + westDescent(z) * (shoulder - gutter);
 }
 
 export const measureHouse = {
@@ -139,8 +149,6 @@ export function walkingHeight(x, z) {
   }
   return onDeck(x, z) ? Math.max(terrain, deckHeight(x)) : Math.max(terrain, waterline);
 }
-
-export const bounds = { minX: -65, maxX: 69, minZ: -104, maxZ: 45 };
 
 export function waterTooDeep(x, z) {
   return !onDeck(x, z) && ground(x, z) < waterline - 0.31;

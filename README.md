@@ -27,6 +27,8 @@ Open the local address printed by Vite. For production, run `npm run build` and 
 
 Sound is opt-in. The journal, position and viewing direction stay in the current browser profile when storage is available. Choose **Continue the expedition** to resume where you left off. Use **Return to overlook** in the journal to reset your position while retaining observations. Saves belong to the address you play on, including its port.
 
+Clouds and showers move through the Reach while the sun and moon follow a four-minute, 24-second cycle. For a repeatable weather sequence, add `?seed=378` to the play address. Add `&time=21` to start that same sequence at nine in the evening. Reduced motion holds the sky and weather still. An older saved position beyond the compact boundary opens at the overlook with your observations available in the journal.
+
 ## Verify the expedition
 
 ```sh

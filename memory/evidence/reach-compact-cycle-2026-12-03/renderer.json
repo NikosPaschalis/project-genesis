@@ -1,0 +1,42 @@
+{
+  "overlook": {
+    "calls": 274,
+    "triangles": 302746
+  },
+  "descent": {
+    "calls": 224,
+    "triangles": 192116
+  },
+  "trail-lookback": {
+    "calls": 43,
+    "triangles": 248342
+  },
+  "hamlet": {
+    "calls": 92,
+    "triangles": 154647
+  },
+  "day-rain": {
+    "calls": 99,
+    "triangles": 344401
+  },
+  "dusk-rain": {
+    "calls": 99,
+    "triangles": 344401
+  },
+  "night-rain": {
+    "calls": 99,
+    "triangles": 344401
+  },
+  "night-wet": {
+    "calls": 98,
+    "triangles": 344401
+  },
+  "moonlight": {
+    "calls": 98,
+    "triangles": 344401
+  },
+  "crossing": {
+    "calls": 65,
+    "triangles": 155151
+  }
+}
