@@ -18,3 +18,9 @@ The playable world and each art study are judged against the same artistic brief
 | Place and discovery | At least one physical relationship suggests use or history. After a short walk, a reviewer can name something worth inspecting further. |
 
 Reject promotion of the crossing study if the route entry becomes ambiguous, the ring's aperture disappears into its background from the approach, or the reverse view loses the visible sign of habitation. A selective improvement can still be recorded if a candidate fails an external standard. Compare a future candidate with a reference again before broadening it to a new district.
+
+## Asset studies
+
+Match scale, pose, illumination and backdrop when comparing two constructions. For vegetation, separate the load-bearing geometry, outer silhouette and surface detail while diagnosing the craft. Check the whole asset at walking distance under two different lights, a second angle, and a close view of the attachments. When using cutout materials, retain the alpha mask in silhouette comparisons so the cards' empty areas remain transparent.
+
+Use a context view to see whether the asset serves the path, scale or intended focal point. A quiet backdrop is appropriate for diagnosing the asset and has limited value as evidence for composition. Keep an authored external frame beside the captures. Ask an independent critic which detail or structural relationship fails before sharing the implementation or intended preference.

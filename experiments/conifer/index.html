@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shore Pine | Project Genesis</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../slate/style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Shore Pine</h1>
+      <p>Project Genesis conifer study</p>
+    </header>
+    <div id="view" aria-label="Interactive conifer specimen">
+      <p id="status" role="status">Preparing the tree…</p>
+    </div>
+    <form id="controls">
+      <fieldset>
+        <legend>Foliage</legend>
+        <label><input type="radio" name="form" value="tiers"> Tiered</label>
+        <label><input type="radio" name="form" value="bare"> Bare</label>
+        <label><input type="radio" name="form" value="ribbons"> Broad sprays</label>
+        <label><input type="radio" name="form" value="needles"> Needle sprays</label>
+        <label><input type="radio" name="form" value="cards"> Painted boughs</label>
+        <label><input type="radio" name="form" value="grouped" checked> Grouped crown</label>
+      </fieldset>
+      <fieldset>
+        <legend>Light</legend>
+        <label><input type="radio" name="light" value="side" checked> Side light</label>
+        <label><input type="radio" name="light" value="cloud"> Overcast</label>
+      </fieldset>
+      <button id="whole" type="button">Whole tree</button>
+      <button id="close" type="button">Branch detail</button>
+      <button id="path" type="button">Path view</button>
+    </form>
+    <p class="hint">Drag to orbit. Scroll or pinch to zoom.</p>
+  </main>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
