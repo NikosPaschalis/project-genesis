@@ -201,9 +201,17 @@ function init() {
   status.hidden = true;
 }
 
-try {
-  init();
-} catch (error) {
+function showError(error) {
   status.textContent = 'The conifer study could not start. Try a browser with WebGL 2 support.';
   console.error(error);
+}
+
+if (new URLSearchParams(location.search).has('junction')) {
+  import('./junction.js').then(({ initJunction }) => initJunction(view, status, controls)).catch(showError);
+} else {
+  try {
+    init();
+  } catch (error) {
+    showError(error);
+  }
 }

@@ -95,8 +95,41 @@ try {
   await capture('silhouette-front');
   await orbitQuarter();
   await capture('silhouette-quarter');
+
+  const junction = new URL(url);
+  junction.searchParams.set('junction', '');
+  await page.goto(junction.href, { waitUntil: 'networkidle' });
+  await page.locator('#status').waitFor({ state: 'hidden', timeout: 15000 });
+  const junctionCounts = {};
+  const front = page.getByRole('button', { name: 'Front', exact: true });
+  const reverse = page.getByRole('button', { name: 'Reverse' });
+  for (const form of ['sharp', 'soft', 'collar']) {
+    await page.locator(`input[name=join][value=${form}]`).check();
+    junctionCounts[form] = Number(await page.locator('#view').getAttribute('data-triangles'));
+    assert.ok(junctionCounts[form] > 0);
+    await front.click();
+    await side.check();
+    const face = await capture(`junction-front-${form}`);
+    await reverse.click();
+    assert.ok(!(await capture(`junction-reverse-${form}`)).equals(face), 'Expected the reverse view to change the frame');
+    await front.click();
+    await cloud.check();
+    await capture(`junction-cloud-${form}`);
+  }
+  for (const grid of [48, 36]) {
+    junction.searchParams.set('grid', grid);
+    await page.goto(junction.href, { waitUntil: 'networkidle' });
+    await page.locator('#status').waitFor({ state: 'hidden', timeout: 15000 });
+    const triangles = Number(await page.locator('#view').getAttribute('data-triangles'));
+    assert.ok(triangles > 0 && triangles < junctionCounts.collar);
+    junctionCounts[`collar ${grid}`] = triangles;
+    await capture(`junction-front-collar-${grid}`);
+    await reverse.click();
+    await capture(`junction-reverse-collar-${grid}`);
+  }
   assert.deepEqual(errors, []);
   console.log('Captured conifer treatments at fixed poses, checked lighting, orbit and pose reset.');
+  console.log('Branch junction triangles', junctionCounts);
 } catch (error) {
   if (errors.length) console.error(errors.join('\n'));
   throw error;

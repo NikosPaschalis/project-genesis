@@ -36,6 +36,22 @@
       <button id="path" type="button">Path view</button>
     </form>
     <p class="hint">Drag to orbit. Scroll or pinch to zoom.</p>
+    <p class="hint"><a id="study-link" href="?junction">Compare branch junctions</a></p>
+    <template id="junction-controls">
+      <fieldset>
+        <legend>Branch attachment</legend>
+        <label><input type="radio" name="join" value="sharp"> Sharp junction</label>
+        <label><input type="radio" name="join" value="soft"> Even blend</label>
+        <label><input type="radio" name="join" value="collar" checked> Swept collar</label>
+      </fieldset>
+      <fieldset>
+        <legend>Light</legend>
+        <label><input type="radio" name="light" value="side" checked> Side light</label>
+        <label><input type="radio" name="light" value="cloud"> Overcast</label>
+      </fieldset>
+      <button id="front" type="button">Front</button>
+      <button id="reverse" type="button">Reverse</button>
+    </template>
   </main>
   <script type="module" src="./main.js"></script>
 </body>
