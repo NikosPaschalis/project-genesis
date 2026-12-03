@@ -4,6 +4,7 @@ The current playable line is v0.10.0. Begin with the [constitution](../CONSTITUT
 
 | Record | Use |
 | --- | --- |
+| [Shallows in the playable Reach](reach-shallows.md) | Terrain-derived transparency, matched bridge and shore captures, and renderer checks |
 | [Founder water references](water-ideas.md) | Six supplied images, local shoreline experiment, and lessons for water and atmosphere |
 | [Lake water study](lake-water-study.md) | Matched shoreline and reflection renders, Forever water references, and the integration decision |
 | [Rain shelter study](rain-shelter.md) | The slate family at walking height, shared exposure mask, and matched studies of rain and wetness |

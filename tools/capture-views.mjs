@@ -5,7 +5,7 @@ import { createServer } from 'vite';
 import { launchBrowser } from './browser.mjs';
 
 const [source, output, routeName, mode, study] = process.argv.slice(2);
-if (!source || !output) throw new Error('Usage: node tools/capture-views.mjs <checkout> <output directory> [east|sight|grove|workshop|crossing|art] [stats|frames] [light|landform|combined|composed|balanced]');
+if (!source || !output) throw new Error('Usage: node tools/capture-views.mjs <checkout> <output directory> [east|sight|grove|workshop|crossing|art|water] [stats|frames] [light|landform|combined|composed|balanced]');
 const eastViews = [
   { name: 'crown-descent', x: 35.5, z: -42, yaw: 2.86, pitch: -0.14 },
   { name: 'reed-bend', x: 25, z: -24, yaw: 2.86, pitch: -0.12 },
@@ -45,7 +45,14 @@ const artViews = [
   { ...crossingViews[1], name: 'overcast-crossing', time: 15 },
   { ...crossingViews[2], time: 45 },
 ];
-const viewGroups = { east: eastViews, sight: sightViews, grove: groveViews, workshop: workshopViews, crossing: crossingViews, art: artViews };
+const waterViews = [
+  { ...crossingViews[1], time: 45 },
+  { name: 'west-shallows', x: -11.2, z: 14.2, yaw: -1.68, pitch: -0.54, time: 45 },
+  { name: 'west-shallows-mist', x: -11.2, z: 14.2, yaw: -1.68, pitch: -0.54, time: 15 },
+  { name: 'bridge-channel', x: 3.2, z: 12, yaw: -0.12, pitch: -0.29, time: 45 },
+  { name: 'east-shallows', x: 16.8, z: -39, yaw: 1.38, pitch: -0.43, time: 45 },
+];
+const viewGroups = { east: eastViews, sight: sightViews, grove: groveViews, workshop: workshopViews, crossing: crossingViews, art: artViews, water: waterViews };
 const views = viewGroups[routeName] ?? [
   { name: 'fork', x: -21.2, z: -27.8, yaw: 0.37, pitch: -0.12 },
   { name: 'approach', x: -25.7, z: -39.0, yaw: 0.12, pitch: -0.11 },

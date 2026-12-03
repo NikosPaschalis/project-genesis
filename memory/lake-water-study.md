@@ -24,3 +24,5 @@ The shallows made the largest difference under overcast. The mirrored reeds make
 Keep the reflection experiment in the lab. Its mirrored camera adds another scene render, and the playable Reach has a larger environment and a different renderer path. The most portable result is the shallow-water cue. It can be tested with the existing Reach shoreline and sky before choosing a whole-lake reflection method. The lab uses the standard Three.js [reflector node](https://threejs.org/docs/pages/ReflectorNode.html) and the [water material](../experiments/threshold/water.js) retains a single-pass option.
 
 Run `node tools/capture-threshold.mjs http://127.0.0.1:5173/experiments/threshold/ releases/water-final` to reproduce the frames. Reduced motion holds the weather constant for the comparisons. The check also exercises normal animation and tests that the three water settings produce distinct frames. External imagery was used for private study.
+
+The follow-up [Reach shallows](reach-shallows.md) carries the visible-bed cue into the playable landscape and documents the matched result.

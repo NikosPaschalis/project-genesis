@@ -5,6 +5,7 @@ import { makeReeds } from './reeds.js';
 import { makeBridgekeepers } from './bridgekeepers.js';
 import { cottageCovers, hamletLaneDistance } from './bridgekeepers-layout.js';
 import { makeLakeMist } from './lake-mist.js';
+import { bakeLakeDepth, depthRange } from './lake-depth.js';
 import { makeGrassField } from './grass-field.js';
 import { groveShade, makeShoreGrove } from './shore-grove.js';
 import { groundPaint } from './surface-art.js';
@@ -142,6 +143,7 @@ function makeTerrain(scene, study) {
   const terrain = new THREE.Mesh(faces, material);
   terrain.receiveShadow = true;
   scene.add(terrain);
+  return points;
 }
 
 function makeMountains(scene) {
@@ -209,22 +211,34 @@ function makeMountains(scene) {
   }
 }
 
-function makeWater(scene, time, weather, study, key) {
+function makeWater(scene, time, weather, study, key, terrain) {
+  const width = 205;
+  const length = 220;
+  const centerZ = -44;
+  const depthMap = bakeLakeDepth(terrain, { width, length, centerZ, level: waterline });
   const material = new THREE.ShaderMaterial({
+    transparent: true,
     uniforms: {
       time, weather, water: { value: water }, sky: { value: sky }, sun: { value: key },
       studyWeight: { value: study.balanced ? 0.51 : Number(study.light) },
+      depthMap: { value: depthMap },
+      depthRange: { value: depthRange },
     },
     vertexShader: /* glsl */`
       varying vec3 world;
+      varying vec2 lakeUv;
       void main() {
+        lakeUv = uv;
         world = (modelMatrix * vec4(position, 1.0)).xyz;
         gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
       }`,
     fragmentShader: /* glsl */`
       uniform float time, weather, studyWeight;
+      uniform float depthRange;
+      uniform sampler2D depthMap;
       uniform vec3 water, sky, sun;
       varying vec3 world;
+      varying vec2 lakeUv;
       void main() {
         vec3 eye = normalize(cameraPosition - world);
         float a = sin(world.x * 1.22 + world.z * 1.76 + time * 0.82);
@@ -234,20 +248,27 @@ function makeWater(scene, time, weather, study, key) {
         vec3 refl = reflect(-eye, normalize(vec3((a * 0.034 + c * 0.019) * chop, 1.0, (a * 0.044 + b * 0.034) * chop)));
         float fresnel = pow(1.0 - max(eye.y, 0.0), 3.0);
         float glow = pow(max(dot(refl, sun), 0.0), 100.0);
-        float distanceFade = 1.0 - smoothstep(22.0, 135.0, length(cameraPosition - world));
+        float distanceToEye = length(cameraPosition - world);
+        float distanceFade = 1.0 - smoothstep(22.0, 135.0, distanceToEye);
         float ripple = smoothstep(0.71, 0.98, a * 0.58 + b * 0.29 + c * 0.13);
         vec3 color = mix(water * (0.58 + (0.055 * a + 0.032 * b) * chop), sky * 0.56, fresnel);
         vec3 reflectedSky = mix(vec3(0.125, 0.25, 0.27), vec3(0.46, 0.39, 0.28), pow(max(dot(refl, sun), 0.0), 8.0));
         color = mix(color, mix(water * 0.37, reflectedSky, fresnel), studyWeight * 0.83);
         color += vec3(0.85, 0.57, 0.27) * glow * (0.41 + 0.58 * ripple) * (1.0 - weather * 0.60);
         color += vec3(0.15, 0.25, 0.22) * ripple * distanceFade * mix(0.30, 0.06, studyWeight);
-        gl_FragColor = vec4(color, 1.0);
+        float bedDepth = texture2D(depthMap, lakeUv).r * depthRange;
+        float shallows = (1.0 - smoothstep(0.06, 1.04, bedDepth)) * (1.0 - fresnel);
+        shallows *= 1.0 - smoothstep(26.0, 65.0, distanceToEye);
+        color = mix(color, vec3(0.19, 0.28, 0.20), shallows * 0.34);
+        gl_FragColor = vec4(color, 1.0 - shallows * 0.72);
         #include <colorspace_fragment>
       }`,
   });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(205, 220), material);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, length), material);
   mesh.rotation.x = -Math.PI / 2;
-  mesh.position.set(0, waterline, -44);
+  mesh.position.set(0, waterline, centerZ);
+  // Composite the bed before drawing the translucent lake mist.
+  mesh.renderOrder = 1;
   scene.add(mesh);
 }
 
@@ -603,8 +624,8 @@ export function landscape(scene, onAssetsReady, study) {
 
   if (study.landform) makeStudyRidges(scene, study.composed);
   else makeMountains(scene);
-  makeTerrain(scene, study);
-  makeWater(scene, time, weather, study, key);
+  const terrain = makeTerrain(scene, study);
+  makeWater(scene, time, weather, study, key, terrain);
   makeLakeMist(scene, time, weather);
   const updatePlants = makePlants(scene, time, weather, study);
   const updateFirs = makeShoreGrove(scene);

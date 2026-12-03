@@ -1,17 +1,33 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Color, Scene } from 'three';
+import { Color, Float32BufferAttribute, Scene } from 'three';
 import { acousticField } from '../src/acoustics.js';
 import { cottageWorld, porchLength, workbench, workshop, workshopRise } from '../src/bridgekeepers-layout.js';
 import { journalEvidence } from '../src/field-journal.js';
 import { readExpedition } from '../src/expedition.js';
 import { makeGrassField, updateGrassDetail } from '../src/grass-field.js';
+import { bakeLakeDepth } from '../src/lake-depth.js';
 import {
   canWalk, crossing, deckHeight, discoveries, ground, measureHouse, plumbStone, reedStair,
   sightline, walkingHeight, waterline, waterTooDeep,
 } from '../src/geography.js';
 import { findObservation } from '../src/observations.js';
 import { reedBed } from '../src/reeds.js';
+
+test('lake depth follows the rendered slope and leaves uncovered water opaque', () => {
+  const positions = new Float32BufferAttribute([
+    -3, -1.75, -2, 1, -1.75, -2, 1, 0.25, 2,
+    -3, -1.75, -2, -3, 0.25, 2, 1, 0.25, 2,
+  ], 3);
+  const map = bakeLakeDepth(positions, { width: 4, length: 4, centerZ: 0, level: 0 }, 4);
+  assert.deepEqual([...map.image.data], [
+    0, 0, 0, 255,
+    85, 85, 85, 255,
+    170, 170, 170, 255,
+    255, 255, 255, 255,
+  ]);
+  map.dispose();
+});
 
 test('saved expeditions require a supported position and finite view', () => {
   const valid = { x: -18, z: 34, yaw: -0.17, pitch: -0.07 };

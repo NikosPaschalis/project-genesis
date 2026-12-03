@@ -1,0 +1,22 @@
+{
+  "turn-to-crossing": {
+    "calls": 146,
+    "triangles": 70486
+  },
+  "west-shallows": {
+    "calls": 48,
+    "triangles": 65064
+  },
+  "west-shallows-mist": {
+    "calls": 48,
+    "triangles": 65064
+  },
+  "bridge-channel": {
+    "calls": 162,
+    "triangles": 66690
+  },
+  "east-shallows": {
+    "calls": 86,
+    "triangles": 56817
+  }
+}
