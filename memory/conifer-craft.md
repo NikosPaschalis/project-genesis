@@ -29,6 +29,8 @@ The critic reviewed unlabeled stills and identified the first crown's parallel s
 
 The critic would trial a single specimen at route or mid-distance scale. They held close hero and species-wide deployment. Firewatch remains ahead in tapered transitions and secondary foliage variation. The physical reference is more convincing where bare wood supports terminal growth. This is one independent critic evaluating matched stills, with no human first-approach test or matched Genesis-versus-control agent run.
 
+After trying the lab, the founder singled out **Bare**, **Broad sprays**, and **Needle sprays**, especially in **Overcast**. That is a player preference across treatments, separate from the independent critic's preference for the grouped crown. A working hypothesis is that visible branch structure and distinct foliage shapes contribute to the appeal under diffuse light. Keep all three as overcast controls in the next matched comparison before deciding how much foliage to retain.
+
 **Decision.** Preserve the wind-biased crown layout and the curved-card process. Hold playable-world integration. The branch attachment was the most obvious close-range failure, so I isolated it for a second study.
 
 ## Branch attachment study
